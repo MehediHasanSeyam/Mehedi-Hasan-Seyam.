@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import ReactDOM from 'react-dom/client';
 
-// ব্যাকগ্রাউন্ডে ইন্টারঅ্যাক্টিভ নক্ষত্র ও কানেকশন লাইন (থিম অনুযায়ী রঙ পরিবর্তনশীল)
+// ১. ব্যাকগ্রাউন্ডে ইন্টারঅ্যাক্টিভ নক্ষত্র, কানেকশন লাইন ও ক্লিক-রিপল ইফেক্ট
 function ParticleNetwork({ isLight }) {
   const canvasRef = useRef(null);
 
@@ -19,6 +19,8 @@ function ParticleNetwork({ isLight }) {
     window.addEventListener('resize', resize);
 
     const mouse = { x: null, y: null, radius: 135 };
+    const ripples = [];
+
     const handleMouseMove = (e) => {
       mouse.x = e.clientX;
       mouse.y = e.clientY;
@@ -27,11 +29,22 @@ function ParticleNetwork({ isLight }) {
       mouse.x = null;
       mouse.y = null;
     };
+    const handleClick = (e) => {
+      ripples.push({
+        x: e.clientX,
+        y: e.clientY,
+        radius: 6,
+        maxRadius: 170,
+        alpha: 0.55,
+      });
+    };
+
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseleave', handleMouseLeave);
+    window.addEventListener('click', handleClick);
 
     const isMobile = window.innerWidth < 640;
-    const particleCount = isMobile ? 22 : Math.min(50, Math.floor(window.innerWidth / 26));
+    const particleCount = isMobile ? 22 : Math.min(52, Math.floor(window.innerWidth / 25));
     const particles = Array.from({ length: particleCount }, () => ({
       x: Math.random() * canvas.width,
       y: Math.random() * canvas.height,
@@ -40,12 +53,40 @@ function ParticleNetwork({ isLight }) {
       size: Math.random() * 1.8 + 1,
     }));
 
-    const dotColor = isLight ? 'rgba(109, 40, 217, 0.4)' : 'rgba(192, 132, 252, 0.5)';
+    const dotColor = isLight ? 'rgba(109, 40, 217, 0.4)' : 'rgba(192, 132, 252, 0.52)';
     const lineRgb = isLight ? '109, 40, 217' : '168, 85, 247';
     const mouseLineRgb = isLight ? '8, 145, 178' : '34, 211, 238';
 
     const animate = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // ক্লিক-রিপল ওয়েভ অ্যানিমেশন ও পার্টিকেল রিপালশন
+      for (let r = ripples.length - 1; r >= 0; r--) {
+        const rip = ripples[r];
+        rip.radius += 5.5;
+        rip.alpha *= 0.94;
+
+        ctx.beginPath();
+        ctx.arc(rip.x, rip.y, rip.radius, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(${mouseLineRgb}, ${rip.alpha})`;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          const dx = p.x - rip.x;
+          const dy = p.y - rip.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (Math.abs(dist - rip.radius) < 22 && dist > 0) {
+            p.x += (dx / dist) * 1.8;
+            p.y += (dy / dist) * 1.8;
+          }
+        }
+
+        if (rip.radius >= rip.maxRadius || rip.alpha < 0.02) {
+          ripples.splice(r, 1);
+        }
+      }
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
@@ -81,7 +122,7 @@ function ParticleNetwork({ isLight }) {
           const dist = Math.sqrt(dx * dx + dy * dy);
           if (dist < mouse.radius) {
             ctx.beginPath();
-            ctx.strokeStyle = `rgba(${mouseLineRgb}, ${0.3 * (1 - dist / mouse.radius)})`;
+            ctx.strokeStyle = `rgba(${mouseLineRgb}, ${0.32 * (1 - dist / mouse.radius)})`;
             ctx.lineWidth = 1;
             ctx.moveTo(p.x, p.y);
             ctx.lineTo(mouse.x, mouse.y);
@@ -99,6 +140,7 @@ function ParticleNetwork({ isLight }) {
       window.removeEventListener('resize', resize);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseleave', handleMouseLeave);
+      window.removeEventListener('click', handleClick);
     };
   }, [isLight]);
 
@@ -110,15 +152,74 @@ function ParticleNetwork({ isLight }) {
   );
 }
 
-// অ্যানিমেটেড কোড উইন্ডো (Python -> JavaScript -> HTML)
+// ২. অ্যানিমেটেড কাউন্ট-আপ স্ট্যাটস কার্ড
+function AnimatedStatBox({ target, decimals = 0, padZero = false, suffix = '', label }) {
+  const [count, setCount] = useState(0);
+  const [started, setStarted] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setStarted(true);
+          observer.unobserve(entry.target);
+        }
+      },
+      { threshold: 0.25 }
+    );
+    if (ref.current) observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!started) return;
+    let startTime = null;
+    const duration = 1400;
+    let frameId;
+
+    const step = (timestamp) => {
+      if (!startTime) startTime = timestamp;
+      const progress = Math.min((timestamp - startTime) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setCount(eased * target);
+      if (progress < 1) {
+        frameId = requestAnimationFrame(step);
+      } else {
+        setCount(target);
+      }
+    };
+
+    frameId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frameId);
+  }, [started, target]);
+
+  const formatted =
+    decimals > 0
+      ? count.toFixed(decimals)
+      : padZero
+      ? String(Math.round(count)).padStart(2, '0')
+      : String(Math.round(count));
+
+  return (
+    <div ref={ref} className="stat-box">
+      <span className="stat-num">
+        {formatted}
+        {suffix}
+      </span>
+      <span className="stat-lbl">{label}</span>
+    </div>
+  );
+}
+
+// ৩. ইন্টারঅ্যাক্টিভ কোড উইন্ডো (ক্লিকেবল ল্যাঙ্গুয়েজ ট্যাব + Run টার্মিনাল আউটপুট)
 function AnimatedDevCodeWindow() {
   const snippets = [
     {
       lang: 'Python',
       file: 'developer.py',
-      badgeBg: 'rgba(55, 118, 171, 0.2)',
-      badgeBorder: 'rgba(55, 118, 171, 0.5)',
       badgeColor: '#38bdf8',
+      output: '>>> Mehedi Hasan Seyam | IUB CSE | Ready for Software Engineering roles!',
       code: `developer = {
     "name": "Mehedi Hasan Seyam",
     "university": "IUB (Dept. of CSE)",
@@ -129,9 +230,8 @@ function AnimatedDevCodeWindow() {
     {
       lang: 'JavaScript',
       file: 'developer.js',
-      badgeBg: 'rgba(247, 223, 30, 0.18)',
-      badgeBorder: 'rgba(247, 223, 30, 0.5)',
       badgeColor: '#eab308',
+      output: '✔ { name: "Mehedi Hasan Seyam", status: "Available for Hire" }',
       code: `const developer = {
   name: "Mehedi Hasan Seyam",
   university: "IUB (Dept. of CSE)",
@@ -142,9 +242,8 @@ function AnimatedDevCodeWindow() {
     {
       lang: 'HTML',
       file: 'developer.html',
-      badgeBg: 'rgba(227, 79, 38, 0.18)',
-      badgeBorder: 'rgba(227, 79, 38, 0.5)',
       badgeColor: '#f97316',
+      output: '🌐 Rendered: <h1>Mehedi Hasan Seyam</h1> — Responsive DOM Ready!',
       code: `<div class="developer">
   <h1>Mehedi Hasan Seyam</h1>
   <p>IUB (Dept. of CSE)</p>
@@ -157,36 +256,61 @@ function AnimatedDevCodeWindow() {
   const [index, setIndex] = useState(0);
   const [typed, setTyped] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [autoPlay, setAutoPlay] = useState(true);
+  const [runStatus, setRunStatus] = useState('idle'); // 'idle' | 'running' | 'done'
 
   useEffect(() => {
     const fullCode = snippets[index].code;
-    let timeout;
+    if (!autoPlay) {
+      setTyped(fullCode);
+      return;
+    }
 
+    let timeout;
     if (!deleting && typed.length < fullCode.length) {
       timeout = setTimeout(() => {
         setTyped(fullCode.slice(0, typed.length + 1));
-      }, 26);
+      }, 24);
     } else if (!deleting && typed.length === fullCode.length) {
       timeout = setTimeout(() => {
         setDeleting(true);
-      }, 2000);
+      }, 2200);
     } else if (deleting && typed.length > 0) {
       timeout = setTimeout(() => {
         setTyped(fullCode.slice(0, typed.length - 1));
       }, 10);
     } else if (deleting && typed.length === 0) {
       setDeleting(false);
+      setRunStatus('idle');
       setIndex((prev) => (prev + 1) % snippets.length);
     }
 
     return () => clearTimeout(timeout);
-  }, [typed, deleting, index]);
+  }, [typed, deleting, index, autoPlay]);
+
+  const handleSelectTab = (idx) => {
+    setAutoPlay(false);
+    setDeleting(false);
+    setIndex(idx);
+    setTyped(snippets[idx].code);
+    setRunStatus('idle');
+  };
+
+  const handleRunCode = () => {
+    setAutoPlay(false);
+    setTyped(snippets[index].code);
+    setRunStatus('running');
+    setTimeout(() => {
+      setRunStatus('done');
+    }, 350);
+  };
 
   const current = snippets[index];
 
-  // সিনট্যাক্স হাইলাইটিং ফাংশন
   const renderHighlightedCode = (text) => {
-    const tokens = text.split(/(".*?"|\b(?:const|True|true|developer|name|university|focus|availableForHire|available_for_hire)\b|<\/?[a-zA-Z0-9-]+|\/?>|\b(?:class|content)=)/g);
+    const tokens = text.split(
+      /(".*?"|\b(?:const|True|true|developer|name|university|focus|availableForHire|available_for_hire)\b|<\/?[a-zA-Z0-9-]+|\/?>|\b(?:class|content)=)/g
+    );
     return tokens.map((part, i) => {
       if (!part) return null;
       if (part.startsWith('"') && part.endsWith('"')) {
@@ -206,9 +330,9 @@ function AnimatedDevCodeWindow() {
   };
 
   return (
-    <div className="code-window" style={{ minHeight: '215px', display: 'flex', flexDirection: 'column' }}>
+    <div className="code-window" style={{ minHeight: '235px', display: 'flex', flexDirection: 'column' }}>
       <div className="code-bar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <div className="win-dots">
             <span className="win-dot" style={{ background: '#ef4444' }} />
             <span className="win-dot" style={{ background: '#f59e0b' }} />
@@ -217,27 +341,41 @@ function AnimatedDevCodeWindow() {
           <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{current.file}</span>
         </div>
 
-        <span
-          style={{
-            fontSize: '11px',
-            fontWeight: 700,
-            padding: '2px 10px',
-            borderRadius: '999px',
-            background: current.badgeBg,
-            border: `1px solid ${current.badgeBorder}`,
-            color: current.badgeColor,
-            letterSpacing: '0.4px',
-            transition: 'all 0.3s ease',
-          }}
-        >
-          {current.lang}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+          {snippets.map((snip, idx) => (
+            <button
+              key={snip.lang}
+              type="button"
+              onClick={() => handleSelectTab(idx)}
+              className={`code-tab-btn ${index === idx ? 'active' : ''}`}
+              style={{
+                borderColor: index === idx ? snip.badgeColor : 'transparent',
+                color: index === idx ? snip.badgeColor : 'var(--text-muted)',
+              }}
+            >
+              {snip.lang}
+            </button>
+          ))}
+          <button type="button" onClick={handleRunCode} className="code-run-btn" title="Run Snippet">
+            ▶ Run
+          </button>
+        </div>
       </div>
 
       <div className="code-body" style={{ whiteSpace: 'pre-wrap', flex: 1 }}>
         {renderHighlightedCode(typed)}
         <span className="cursor-blink">|</span>
       </div>
+
+      {runStatus !== 'idle' && (
+        <div className="code-terminal">
+          {runStatus === 'running' ? (
+            <span style={{ color: '#38bdf8' }}>Running {current.file}...</span>
+          ) : (
+            <span style={{ color: '#10b981' }}>{current.output}</span>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -329,7 +467,7 @@ function SpotlightProjectCard({ children, isLight }) {
 }
 
 // ম্যাগনেটিক হোভার বাটন
-function MagneticLink({ href, className, children }) {
+function MagneticLink({ href, onClick, className, children }) {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
 
   const handleMove = (e) => {
@@ -342,17 +480,26 @@ function MagneticLink({ href, className, children }) {
 
   const handleLeave = () => setOffset({ x: 0, y: 0 });
 
+  const sharedProps = {
+    className,
+    onMouseMove: handleMove,
+    onMouseLeave: handleLeave,
+    style: {
+      transform: `translate(${offset.x}px, ${offset.y}px)`,
+      transition: offset.x === 0 ? 'transform 0.35s ease-out' : 'transform 0.08s ease-out',
+    },
+  };
+
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} {...sharedProps}>
+        {children}
+      </button>
+    );
+  }
+
   return (
-    <a
-      href={href}
-      className={className}
-      onMouseMove={handleMove}
-      onMouseLeave={handleLeave}
-      style={{
-        transform: `translate(${offset.x}px, ${offset.y}px)`,
-        transition: offset.x === 0 ? 'transform 0.35s ease-out' : 'transform 0.08s ease-out',
-      }}
-    >
+    <a href={href} {...sharedProps}>
       {children}
     </a>
   );
@@ -367,24 +514,12 @@ function WhatsAppIcon({ color = '#25d366', size = 16 }) {
   );
 }
 
-// অরিজিনাল ব্র্যান্ড ও স্কিল SVG লোগো
+// অরিজিনাল ব্র্যান্ড ও স্কিল SVG লোগো (হোভার মাইক্রো-ইন্টারঅ্যাকশন ক্লাসসহ)
 function SkillLogo({ type }) {
-  const boxStyle = {
-    width: '38px',
-    height: '38px',
-    borderRadius: '10px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    background: 'rgba(148, 163, 184, 0.1)',
-    border: '1px solid var(--card-border)',
-  };
-
   switch (type) {
     case 'python':
       return (
-        <div style={boxStyle}>
+        <div className="skill-icon-box">
           <svg width="22" height="22" viewBox="0 0 24 24">
             <path fill="#3776AB" d="M11.9 2C7.4 2 7.7 3.9 7.7 3.9v2h4.3v.6H6S3 6.2 3 10.6c0 4.4 2.6 4.2 2.6 4.2h1.6v-2.1s-.1-2.6 2.5-2.6h4.2s2.4.1 2.4-2.3V4.3S16.7 2 11.9 2zm-2.3 1.4c.4 0 .8.3.8.8s-.3.8-.8.8-.8-.3-.8-.8.4-.8.8-.8z"/>
             <path fill="#FFD43B" d="M12.1 22c4.5 0 4.2-1.9 4.2-1.9v-2H12v-.6h6s3 .3 3-4.1c0-4.4-2.6-4.2-2.6-4.2h-1.6v2.1s.1 2.6-2.5 2.6h-4.2s-2.4-.1-2.4 2.3v3.5S7.3 22 12.1 22zm2.3-1.4c-.4 0-.8-.3-.8-.8s.3-.8.8-.8.8.3.8.8-.4.8-.8.8z"/>
@@ -393,7 +528,7 @@ function SkillLogo({ type }) {
       );
     case 'js':
       return (
-        <div style={boxStyle}>
+        <div className="skill-icon-box">
           <svg width="22" height="22" viewBox="0 0 24 24">
             <rect x="3" y="3" width="18" height="18" rx="3" fill="#F7DF1E"/>
             <text x="13.5" y="17.5" textAnchor="middle" fill="#000" fontSize="10.5" fontWeight="900" fontFamily="Arial">JS</text>
@@ -402,7 +537,7 @@ function SkillLogo({ type }) {
       );
     case 'html':
       return (
-        <div style={boxStyle}>
+        <div className="skill-icon-box">
           <svg width="22" height="22" viewBox="0 0 24 24">
             <path fill="#E34F26" d="M4 3l1.5 16.5L12 21.5l6.5-2L20 3H4zm12.8 5.2H9.3l.2 2.3h7.1l-.6 6.2-4 1.1-4-1.1-.3-3.1h2.1l.2 1.6 2 .5 2-.5.2-2.4H7.5l-.6-6.3h10.1l-.2 2.1z"/>
           </svg>
@@ -410,7 +545,7 @@ function SkillLogo({ type }) {
       );
     case 'css':
       return (
-        <div style={boxStyle}>
+        <div className="skill-icon-box">
           <svg width="22" height="22" viewBox="0 0 24 24">
             <path fill="#1572B6" d="M4 3l1.5 16.5L12 21.5l6.5-2L20 3H4zm12.6 5.2l-.5 5.4.1.1-.4 3.4-3.8 1.1-3.8-1.1-.3-2.9h2.1l.1 1.4 1.9.5 1.9-.5.2-2.2H8.4l-.2-2h6.1l.2-2H7.9l-.2-2h9.1l-.2.8z"/>
           </svg>
@@ -418,7 +553,7 @@ function SkillLogo({ type }) {
       );
     case 'tailwind':
       return (
-        <div style={boxStyle}>
+        <div className="skill-icon-box">
           <svg width="22" height="22" viewBox="0 0 24 24">
             <path fill="#06B6D4" d="M12 6c-2.67 0-4.33 1.33-5 4 1-1.33 2.17-1.83 3.5-1.5.76.19 1.31.74 1.91 1.35.98 1 2.09 2.15 4.59 2.15 2.67 0 4.33-1.33 5-4-1 1.33-2.17 1.83-3.5 1.5-.76-.19-1.31-.74-1.91-1.35C15.61 7.15 14.5 6 12 6zM7 12c-2.67 0-4.33 1.33-5 4 1-1.33 2.17-1.83 3.5-1.5.76.19 1.31.74 1.91 1.35.98 1 2.09 2.15 4.59 2.15 2.67 0 4.33-1.33 5-4-1 1.33-2.17 1.83-3.5 1.5-.76-.19-1.31-.74-1.91-1.35C10.61 13.15 9.5 12 7 12z"/>
           </svg>
@@ -426,7 +561,7 @@ function SkillLogo({ type }) {
       );
     case 'react':
       return (
-        <div style={boxStyle}>
+        <div className="skill-icon-box">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
             <circle cx="12" cy="12" r="2.2" fill="#61DAFB"/>
             <ellipse cx="12" cy="12" rx="9.5" ry="3.8" stroke="#61DAFB" strokeWidth="1.4"/>
@@ -437,7 +572,7 @@ function SkillLogo({ type }) {
       );
     case 'word':
       return (
-        <div style={boxStyle}>
+        <div className="skill-icon-box">
           <svg width="22" height="22" viewBox="0 0 24 24">
             <rect x="3" y="3" width="18" height="18" rx="3" fill="#2B579A"/>
             <text x="12" y="16.5" textAnchor="middle" fill="#fff" fontSize="12" fontWeight="bold" fontFamily="Arial">W</text>
@@ -446,7 +581,7 @@ function SkillLogo({ type }) {
       );
     case 'excel':
       return (
-        <div style={boxStyle}>
+        <div className="skill-icon-box">
           <svg width="22" height="22" viewBox="0 0 24 24">
             <rect x="3" y="3" width="18" height="18" rx="3" fill="#217346"/>
             <text x="12" y="16.5" textAnchor="middle" fill="#fff" fontSize="12" fontWeight="bold" fontFamily="Arial">X</text>
@@ -455,7 +590,7 @@ function SkillLogo({ type }) {
       );
     case 'ppt':
       return (
-        <div style={boxStyle}>
+        <div className="skill-icon-box">
           <svg width="22" height="22" viewBox="0 0 24 24">
             <rect x="3" y="3" width="18" height="18" rx="3" fill="#D24726"/>
             <text x="12" y="16.5" textAnchor="middle" fill="#fff" fontSize="12" fontWeight="bold" fontFamily="Arial">P</text>
@@ -464,7 +599,7 @@ function SkillLogo({ type }) {
       );
     case 'problem':
       return (
-        <div style={boxStyle}>
+        <div className="skill-icon-box">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#c084fc" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>
           </svg>
@@ -472,7 +607,7 @@ function SkillLogo({ type }) {
       );
     case 'analytical':
       return (
-        <div style={boxStyle}>
+        <div className="skill-icon-box">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>
           </svg>
@@ -480,7 +615,7 @@ function SkillLogo({ type }) {
       );
     case 'comm':
       return (
-        <div style={boxStyle}>
+        <div className="skill-icon-box">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
           </svg>
@@ -488,7 +623,7 @@ function SkillLogo({ type }) {
       );
     case 'team':
       return (
-        <div style={boxStyle}>
+        <div className="skill-icon-box">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#a855f7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
             <circle cx="9" cy="7" r="4"/>
@@ -498,7 +633,7 @@ function SkillLogo({ type }) {
       );
     case 'time':
       return (
-        <div style={boxStyle}>
+        <div className="skill-icon-box">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
           </svg>
@@ -506,7 +641,7 @@ function SkillLogo({ type }) {
       );
     case 'adapt':
       return (
-        <div style={boxStyle}>
+        <div className="skill-icon-box">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
             <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
@@ -515,7 +650,7 @@ function SkillLogo({ type }) {
       );
     case 'learn':
       return (
-        <div style={boxStyle}>
+        <div className="skill-icon-box">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ec4899" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
           </svg>
@@ -523,13 +658,13 @@ function SkillLogo({ type }) {
       );
     case 'bn':
       return (
-        <div style={boxStyle}>
+        <div className="skill-icon-box">
           <span style={{ fontSize: '15px', fontWeight: 800, color: '#10b981' }}>অ</span>
         </div>
       );
     case 'en':
       return (
-        <div style={boxStyle}>
+        <div className="skill-icon-box">
           <span style={{ fontSize: '13px', fontWeight: 800, color: '#38bdf8' }}>EN</span>
         </div>
       );
@@ -561,6 +696,8 @@ function App() {
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [senderName, setSenderName] = useState('');
   const [senderMsg, setSenderMsg] = useState('');
+  const [timelineProgress, setTimelineProgress] = useState(0);
+  const timelineRef = useRef(null);
 
   // লাইভ টাইপরাইটার অ্যানিমেশন
   const roles = [
@@ -591,7 +728,26 @@ function App() {
     return () => clearTimeout(timer);
   }, [displayedText, isDeleting, roleIndex]);
 
-  // মাউস ট্র্যাকিং, স্ক্রল প্রোগ্রেস ও অ্যাক্টিভ সেকশন ডিটেকশন
+  // স্মুথ নেভিগেশন স্ক্রল ফাংশন
+  const smoothScrollTo = (e, targetId) => {
+    if (e) e.preventDefault();
+    setMenuOpen(false);
+    if (targetId === 'hero') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const element = document.getElementById(targetId);
+    if (element) {
+      const navOffset = 72;
+      const elementPosition = element.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({
+        top: elementPosition - navOffset,
+        behavior: 'smooth',
+      });
+    }
+  };
+
+  // মাউস ট্র্যাকিং, স্ক্রল প্রোগ্রেস, অ্যাক্টিভ সেকশন ও টাইমলাইন অ্যানিমেশন
   useEffect(() => {
     const sectionIds = [
       'hero',
@@ -608,7 +764,7 @@ function App() {
       const total = document.documentElement.scrollTop;
       const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
       setScrollProgress(height > 0 ? (total / height) * 100 : 0);
-      setShowBackToTop(window.scrollY > 300);
+      setShowBackToTop(window.scrollY > 280);
 
       for (let i = sectionIds.length - 1; i >= 0; i--) {
         const el = document.getElementById(sectionIds[i]);
@@ -616,6 +772,13 @@ function App() {
           setActiveSection(sectionIds[i]);
           break;
         }
+      }
+
+      if (timelineRef.current) {
+        const rect = timelineRef.current.getBoundingClientRect();
+        const triggerPoint = window.innerHeight * 0.78;
+        const pct = ((triggerPoint - rect.top) / rect.height) * 100;
+        setTimelineProgress(Math.max(0, Math.min(100, pct)));
       }
     };
     const onKeyDown = (e) => {
@@ -628,6 +791,7 @@ function App() {
       }
     };
 
+    onScroll();
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('keydown', onKeyDown);
@@ -686,6 +850,262 @@ function App() {
     },
   ];
 
+  // ৫টি আপডেট করা স্কিল ও ল্যাঙ্গুয়েজ ক্যাটাগরি (Percentage ছাড়া শুধু Level)
+  const skillCategories = [
+    {
+      id: 'prog',
+      label: '1. Programming Languages',
+      items: [
+        { icon: 'python', name: 'Python', level: 'Beginner' },
+        { icon: 'js', name: 'JavaScript', level: 'Beginner (Learning)' },
+      ],
+    },
+    {
+      id: 'web',
+      label: '2. Web Development',
+      items: [
+        { icon: 'html', name: 'HTML5', level: 'Intermediate' },
+        { icon: 'css', name: 'CSS3', level: 'Intermediate' },
+        { icon: 'tailwind', name: 'Tailwind CSS', level: 'Intermediate' },
+        { icon: 'react', name: 'React.js', level: 'Beginner (Learning)' },
+      ],
+    },
+    {
+      id: 'tools',
+      label: '3. Productivity Tools',
+      items: [
+        { icon: 'word', name: 'Microsoft Word', level: 'Intermediate' },
+        { icon: 'excel', name: 'Microsoft Excel', level: 'Beginner' },
+        { icon: 'ppt', name: 'Microsoft PowerPoint', level: 'Intermediate' },
+      ],
+    },
+    {
+      id: 'soft',
+      label: '4. Soft & Professional Skills',
+      items: [
+        { icon: 'problem', name: 'Problem-Solving Skills', level: 'Core Competency' },
+        { icon: 'analytical', name: 'Analytical Thinking', level: 'Core Competency' },
+        { icon: 'comm', name: 'Communication Skills', level: 'Core Competency' },
+        { icon: 'team', name: 'Teamwork & Collaboration', level: 'Core Competency' },
+        { icon: 'time', name: 'Time Management', level: 'Core Competency' },
+        { icon: 'adapt', name: 'Adaptability', level: 'Core Competency' },
+        { icon: 'learn', name: 'Continuous Learning', level: 'Core Competency' },
+      ],
+    },
+    {
+      id: 'lang',
+      label: '5. Languages',
+      items: [
+        { icon: 'bn', name: 'Bengali', level: 'Native' },
+        { icon: 'en', name: 'English', level: 'Proficient' },
+      ],
+    },
+  ];
+
+  // প্রফেশনাল PDF রেজুমে জেনারেট ও ডাউনলোড ফাংশন
+  const handleDownloadResume = () => {
+    const resumeWindow = window.open('', '_blank', 'width=900,height=1100');
+    if (!resumeWindow) {
+      alert('Please allow pop-ups in your browser to generate and download the PDF Resume.');
+      return;
+    }
+
+    const resumeHTML = `
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8" />
+        <title>Resume - Mehedi Hasan Seyam</title>
+        <style>
+          @page { size: A4; margin: 14mm 16mm; }
+          * { box-sizing: border-box; margin: 0; padding: 0; }
+          body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            color: #1e293b;
+            line-height: 1.48;
+            font-size: 11.5px;
+            background: #ffffff;
+          }
+          .header {
+            border-bottom: 2px solid #0f172a;
+            padding-bottom: 12px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: 16px;
+          }
+          .name {
+            font-size: 24px;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+            color: #0f172a;
+          }
+          .tagline {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #4f46e5;
+            margin-top: 2px;
+          }
+          .contact-info {
+            text-align: right;
+            font-size: 10.5px;
+            color: #334155;
+            line-height: 1.55;
+          }
+          .contact-info a { color: #0369a1; text-decoration: none; }
+          .section { margin-bottom: 13px; }
+          .sec-title {
+            font-size: 12px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #0f172a;
+            border-bottom: 1px solid #cbd5e1;
+            padding-bottom: 3px;
+            margin-bottom: 7px;
+          }
+          .item { margin-bottom: 8px; }
+          .item-head {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 700;
+            color: #0f172a;
+            font-size: 11.5px;
+          }
+          .item-sub { color: #475569; font-size: 11px; }
+          .skills-table { width: 100%; border-collapse: collapse; }
+          .skills-table td {
+            padding: 3.5px 0;
+            vertical-align: top;
+            font-size: 11px;
+          }
+          .skill-cat {
+            width: 175px;
+            font-weight: 700;
+            color: #0f172a;
+          }
+          .proj-item { margin-bottom: 7px; }
+          .proj-title { font-weight: 700; color: #0f172a; }
+          .proj-link { font-size: 10px; color: #0369a1; text-decoration: none; }
+          .proj-tech { font-size: 10px; color: #475569; font-style: italic; }
+          @media print {
+            body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div>
+            <div class="name">MEHEDI HASAN SEYAM</div>
+            <div class="tagline">Computer Science & Engineering Student | Aspiring Software Engineer</div>
+          </div>
+          <div class="contact-info">
+            <div>Phone: <strong>01759333003</strong></div>
+            <div>Email: <a href="mailto:mhs2700823@gmail.com">mhs2700823@gmail.com</a></div>
+            <div>LinkedIn: <a href="https://www.linkedin.com/in/mehedi-hasan-seyam-7a8746430/">linkedin.com/in/mehedi-hasan-seyam</a></div>
+            <div>Portfolio: <a href="https://mehedihasanseyam.github.io/Mehedi-Hasan-Seyam/">mehedihasanseyam.github.io</a></div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="sec-title">Career Objective</div>
+          <p>
+            A motivated and dedicated Computer Science and Engineering student seeking an opportunity to apply my academic knowledge, technical skills, and problem-solving abilities in a professional environment. Eager to contribute to the success of an organization while continuously learning, developing new skills, and growing both personally and professionally.
+          </p>
+        </div>
+
+        <div class="section">
+          <div class="sec-title">Academic Qualifications</div>
+          <div class="item">
+            <div class="item-head">
+              <span>Bachelor of Science (B.Sc.) in Computer Science and Engineering (CSE)</span>
+              <span>2025 – Present | CGPA: 3.12 / 4.00</span>
+            </div>
+            <div class="item-sub">Independent University, Bangladesh (IUB) — School of Engineering, Technology and Sciences (SETS)</div>
+          </div>
+          <div class="item">
+            <div class="item-head">
+              <span>Higher Secondary Certificate (H.S.C) — Science</span>
+              <span>2024 | GPA: 4.62 / 5.00</span>
+            </div>
+            <div class="item-sub">Principal Kazi Faruky College • Cumilla Board</div>
+          </div>
+          <div class="item">
+            <div class="item-head">
+              <span>Secondary School Certificate (S.S.C) — Science</span>
+              <span>2022 | GPA: 4.89 / 5.00</span>
+            </div>
+            <div class="item-sub">Principal Kazi Faruky School • Cumilla Board</div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="sec-title">Skills & Languages</div>
+          <table class="skills-table">
+            <tr>
+              <td class="skill-cat">Programming Languages:</td>
+              <td>Python (Beginner), JavaScript (Beginner - Learning)</td>
+            </tr>
+            <tr>
+              <td class="skill-cat">Web Development:</td>
+              <td>HTML5 (Intermediate), CSS3 (Intermediate), Tailwind CSS (Intermediate), React.js (Beginner - Learning)</td>
+            </tr>
+            <tr>
+              <td class="skill-cat">Productivity Tools:</td>
+              <td>Microsoft Word (Intermediate), Microsoft PowerPoint (Intermediate), Microsoft Excel (Beginner)</td>
+            </tr>
+            <tr>
+              <td class="skill-cat">Soft & Professional Skills:</td>
+              <td>Problem-Solving Skills, Analytical Thinking, Communication Skills, Teamwork & Collaboration, Time Management, Adaptability, Continuous Learning</td>
+            </tr>
+            <tr>
+              <td class="skill-cat">Languages:</td>
+              <td>Bengali (Native), English (Proficient)</td>
+            </tr>
+          </table>
+        </div>
+
+        <div class="section">
+          <div class="sec-title">Projects & Practical Work</div>
+          ${projects
+            .map(
+              (p) => `
+            <div class="proj-item">
+              <div class="item-head">
+                <span class="proj-title">${p.title} <span style="font-weight:400; color:#475569;">(${p.subtitle})</span></span>
+                <a class="proj-link" href="${p.link}">${p.link}</a>
+              </div>
+              <p>${p.description}</p>
+              <div class="proj-tech">Technologies: ${p.tech.join(', ')}</div>
+            </div>`
+            )
+            .join('')}
+        </div>
+
+        <div class="section">
+          <div class="sec-title">Experience</div>
+          <p>
+            Currently seeking entry-level opportunities; gained practical knowledge and hands-on experience through academic projects, coursework, and self-directed web development projects.
+          </p>
+        </div>
+
+        <script>
+          window.onload = function() {
+            setTimeout(function() {
+              window.print();
+            }, 300);
+          };
+        </script>
+      </body>
+      </html>
+    `;
+
+    resumeWindow.document.open();
+    resumeWindow.document.write(resumeHTML);
+    resumeWindow.document.close();
+  };
+
   const filterCategories = ['All', 'JavaScript', 'Tailwind CSS', 'Responsive Design'];
   const filteredProjects =
     selectedFilter === 'All' ? projects : projects.filter((p) => p.tech.includes(selectedFilter));
@@ -703,76 +1123,26 @@ function App() {
   };
 
   const commandActions = [
+    { label: 'Download Professional PDF Resume', action: handleDownloadResume },
     { label: `Switch to ${isLight ? 'Dark' : 'Light'} Mode`, action: toggleTheme },
-    { label: '01. Career Objective', action: () => (window.location.hash = 'section-objective') },
-    { label: '02. Experience', action: () => (window.location.hash = 'section-experience') },
-    { label: '03. Academic Timeline', action: () => (window.location.hash = 'section-education') },
-    { label: '04. Skills & Languages', action: () => (window.location.hash = 'section-skills') },
-    { label: '05. Projects & Work', action: () => (window.location.hash = 'section-projects') },
+    { label: '01. Career Objective', action: () => smoothScrollTo(null, 'section-objective') },
+    { label: '02. Experience', action: () => smoothScrollTo(null, 'section-experience') },
+    { label: '03. Academic Timeline', action: () => smoothScrollTo(null, 'section-education') },
+    { label: '04. Skills & Languages', action: () => smoothScrollTo(null, 'section-skills') },
+    { label: '05. Projects & Work', action: () => smoothScrollTo(null, 'section-projects') },
+    { label: '06. Contact & Connect', action: () => smoothScrollTo(null, 'section-contact') },
     { label: 'Copy Email (mhs2700823@gmail.com)', action: handleCopyEmail },
     { label: 'Message on WhatsApp', action: () => window.open('https://wa.me/8801759333003', '_blank') },
   ].filter((c) => c.label.toLowerCase().includes(cmdQuery.toLowerCase()));
 
   const navDots = [
     { id: 'hero', label: 'Top' },
-    { id: 'section-objective', label: 'Objective' },
-    { id: 'section-experience', label: 'Experience' },
-    { id: 'section-education', label: 'Academic' },
-    { id: 'section-skills', label: 'Skills' },
-    { id: 'section-projects', label: 'Projects' },
-    { id: 'section-contact', label: 'Contact' },
-  ];
-
-  // ৫টি আপডেট করা স্কিল ও ল্যাঙ্গুয়েজ ক্যাটাগরি
-  const skillCategories = [
-    {
-      id: 'prog',
-      label: '1. Programming Languages',
-      items: [
-        { icon: 'python', name: 'Python', level: 'Beginner', pct: '45%' },
-        { icon: 'js', name: 'JavaScript', level: 'Beginner (Learning)', pct: '40%' },
-      ],
-    },
-    {
-      id: 'web',
-      label: '2. Web Development',
-      items: [
-        { icon: 'html', name: 'HTML5', level: 'Intermediate', pct: '75%' },
-        { icon: 'css', name: 'CSS3', level: 'Intermediate', pct: '72%' },
-        { icon: 'tailwind', name: 'Tailwind CSS', level: 'Intermediate', pct: '70%' },
-        { icon: 'react', name: 'React.js', level: 'Beginner (Learning)', pct: '40%' },
-      ],
-    },
-    {
-      id: 'tools',
-      label: '3. Productivity Tools',
-      items: [
-        { icon: 'word', name: 'Microsoft Word', level: 'Intermediate', pct: '75%' },
-        { icon: 'excel', name: 'Microsoft Excel', level: 'Beginner', pct: '45%' },
-        { icon: 'ppt', name: 'Microsoft PowerPoint', level: 'Intermediate', pct: '75%' },
-      ],
-    },
-    {
-      id: 'soft',
-      label: '4. Soft & Professional Skills',
-      items: [
-        { icon: 'problem', name: 'Problem-Solving Skills', level: 'Core Competency', pct: '85%' },
-        { icon: 'analytical', name: 'Analytical Thinking', level: 'Core Competency', pct: '85%' },
-        { icon: 'comm', name: 'Communication Skills', level: 'Core Competency', pct: '88%' },
-        { icon: 'team', name: 'Teamwork & Collaboration', level: 'Core Competency', pct: '90%' },
-        { icon: 'time', name: 'Time Management', level: 'Core Competency', pct: '85%' },
-        { icon: 'adapt', name: 'Adaptability', level: 'Core Competency', pct: '90%' },
-        { icon: 'learn', name: 'Continuous Learning', level: 'Core Competency', pct: '95%' },
-      ],
-    },
-    {
-      id: 'lang',
-      label: '5. Languages',
-      items: [
-        { icon: 'bn', name: 'Bengali', level: 'Native', pct: '100%' },
-        { icon: 'en', name: 'English', level: 'Proficient', pct: '85%' },
-      ],
-    },
+    { id: 'section-objective', label: '01. Objective' },
+    { id: 'section-experience', label: '02. Experience' },
+    { id: 'section-education', label: '03. Academic' },
+    { id: 'section-skills', label: '04. Skills' },
+    { id: 'section-projects', label: '05. Projects' },
+    { id: 'section-contact', label: '06. Contact' },
   ];
 
   const activeSkillGroup = skillCategories.find((cat) => cat.id === skillTab) || skillCategories[0];
@@ -888,9 +1258,25 @@ function App() {
           100% { filter: hue-rotate(360deg) blur(15px); }
         }
         @keyframes fadeSlideIn {
-          from { opacity: 0; transform: translateY(10px); }
+          from { opacity: 0; transform: translateY(12px); }
           to { opacity: 1; transform: translateY(0); }
         }
+        @keyframes heroStagger {
+          from { opacity: 0; transform: translateY(20px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes dotPulseRing {
+          0% { box-shadow: 0 0 0 0 rgba(147, 51, 234, 0.55); }
+          70% { box-shadow: 0 0 0 8px rgba(147, 51, 234, 0); }
+          100% { box-shadow: 0 0 0 0 rgba(147, 51, 234, 0); }
+        }
+
+        /* Hero Staggered Entrance ক্লাসসমূহ */
+        .hero-stagger-1 { animation: heroStagger 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both; }
+        .hero-stagger-2 { animation: heroStagger 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both; }
+        .hero-stagger-3 { animation: heroStagger 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.27s both; }
+        .hero-stagger-4 { animation: heroStagger 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.38s both; }
+        .hero-stagger-avatar { animation: heroStagger 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both; }
 
         .scroll-bar-track {
           position: fixed;
@@ -904,9 +1290,10 @@ function App() {
           transition: width 0.12s ease-out;
         }
 
+        /* উন্নত ফ্লোটিং সেকশন ডট নেভিগেশন ও হোভার টুলটিপ */
         .side-dots {
           position: fixed;
-          right: 20px;
+          right: 22px;
           top: 50%;
           transform: translateY(-50%);
           z-index: 45;
@@ -922,15 +1309,42 @@ function App() {
           height: 10px;
           border-radius: 999px;
           background: var(--card-border);
-          border: 1px solid rgba(147, 51, 234, 0.4);
-          transition: all 0.3s ease;
+          border: 1px solid rgba(147, 51, 234, 0.45);
+          transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
           position: relative;
+          display: block;
+        }
+        .side-dot-link:hover {
+          background: #9333ea;
+          transform: scale(1.2);
         }
         .side-dot-link.active {
-          height: 26px;
+          height: 28px;
           background: linear-gradient(180deg, #9333ea, #06b6d4);
           border-color: transparent;
-          box-shadow: 0 0 10px rgba(147, 51, 234, 0.7);
+          box-shadow: 0 0 12px rgba(147, 51, 234, 0.75);
+        }
+        .side-dot-tooltip {
+          position: absolute;
+          right: 20px;
+          top: 50%;
+          transform: translateY(-50%) translateX(6px);
+          background: var(--chip-bg);
+          color: var(--text-main);
+          border: 1px solid var(--card-border);
+          padding: 4px 10px;
+          border-radius: 8px;
+          font-size: 11px;
+          font-weight: 600;
+          white-space: nowrap;
+          opacity: 0;
+          pointer-events: none;
+          box-shadow: var(--card-shadow);
+          transition: all 0.2s ease;
+        }
+        .side-dot-link:hover .side-dot-tooltip {
+          opacity: 1;
+          transform: translateY(-50%) translateX(0);
         }
 
         .navbar {
@@ -1029,6 +1443,7 @@ function App() {
           grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
           gap: 8px;
           border-top: 1px solid var(--card-border);
+          animation: fadeSlideIn 0.25s ease;
         }
         .dropdown-link {
           text-decoration: none;
@@ -1105,30 +1520,63 @@ function App() {
           color: var(--text-body);
           margin-bottom: 22px;
         }
-        .hero-btns { display: flex; gap: 12px; flex-wrap: wrap; }
+        .hero-btns { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
         .btn-primary {
-          display: inline-block;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
           text-align: center;
           text-decoration: none;
-          padding: 12px 22px;
+          padding: 12px 20px;
           border-radius: 12px;
           font-size: 13px;
           font-weight: 600;
           color: #fff;
           background: linear-gradient(135deg, #9333ea, #0891b2);
           box-shadow: 0 8px 25px rgba(147, 51, 234, 0.3);
+          border: none;
+          cursor: pointer;
         }
-        .btn-secondary {
-          display: inline-block;
+        .btn-resume {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
           text-align: center;
           text-decoration: none;
-          padding: 12px 22px;
+          padding: 12px 20px;
+          border-radius: 12px;
+          font-size: 13px;
+          font-weight: 600;
+          color: var(--text-main);
+          background: var(--pill-bg);
+          border: 1px solid rgba(147, 51, 234, 0.45);
+          cursor: pointer;
+          font-family: inherit;
+        }
+        .btn-resume:hover {
+          background: rgba(147, 51, 234, 0.25);
+          border-color: #9333ea;
+        }
+        .btn-secondary {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          text-align: center;
+          text-decoration: none;
+          padding: 12px 20px;
           border-radius: 12px;
           font-size: 13px;
           font-weight: 600;
           color: var(--text-main);
           background: var(--card-bg);
           border: 1px solid var(--card-border);
+          cursor: pointer;
+        }
+        .btn-secondary:hover {
+          border-color: #0891b2;
         }
 
         .avatar-wrapper {
@@ -1200,9 +1648,50 @@ function App() {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          padding: 10px 14px;
+          gap: 8px;
+          flex-wrap: wrap;
+          padding: 9px 12px;
           background: rgba(148, 163, 184, 0.08);
           border-bottom: 1px solid var(--card-border);
+        }
+        .code-tab-btn {
+          background: transparent;
+          border: 1px solid transparent;
+          border-radius: 6px;
+          padding: 2px 7px;
+          font-size: 10.5px;
+          font-weight: 700;
+          cursor: pointer;
+          transition: all 0.2s ease;
+        }
+        .code-tab-btn.active {
+          background: rgba(148, 163, 184, 0.12);
+        }
+        .code-run-btn {
+          background: rgba(16, 185, 129, 0.16);
+          border: 1px solid rgba(16, 185, 129, 0.45);
+          color: #10b981;
+          border-radius: 6px;
+          padding: 2px 8px;
+          font-size: 10.5px;
+          font-weight: 700;
+          cursor: pointer;
+          margin-left: 2px;
+          transition: all 0.2s ease;
+        }
+        .code-run-btn:hover {
+          background: #10b981;
+          color: #ffffff;
+        }
+        .code-terminal {
+          padding: 9px 14px;
+          background: rgba(2, 6, 23, 0.65);
+          border-top: 1px solid var(--card-border);
+          font-size: 11px;
+          animation: fadeSlideIn 0.25s ease;
+        }
+        .light-mode .code-terminal {
+          background: rgba(241, 245, 249, 0.95);
         }
         .win-dots { display: flex; gap: 6px; }
         .win-dot { width: 10px; height: 10px; border-radius: 50%; }
@@ -1271,6 +1760,7 @@ function App() {
         }
         .card-text { font-size: 14px; line-height: 1.75; color: var(--text-body); }
 
+        /* অ্যানিমেটেড একাডেমিক টাইমলাইন */
         .timeline-wrap {
           position: relative;
           padding-left: 24px;
@@ -1278,15 +1768,25 @@ function App() {
           flex-direction: column;
           gap: 16px;
         }
-        .timeline-wrap::before {
-          content: '';
+        .timeline-track-line {
           position: absolute;
           left: 6px;
           top: 12px;
           bottom: 12px;
           width: 2px;
-          background: linear-gradient(180deg, #9333ea, #06b6d4, rgba(6, 182, 212, 0.1));
+          background: rgba(148, 163, 184, 0.2);
           border-radius: 2px;
+        }
+        .timeline-fill-line {
+          position: absolute;
+          left: 6px;
+          top: 12px;
+          width: 2px;
+          max-height: calc(100% - 24px);
+          background: linear-gradient(180deg, #9333ea, #06b6d4, #10b981);
+          box-shadow: 0 0 10px rgba(147, 51, 234, 0.65);
+          border-radius: 2px;
+          transition: height 0.15s ease-out;
         }
         .timeline-item { position: relative; }
         .timeline-dot {
@@ -1298,7 +1798,8 @@ function App() {
           border-radius: 50%;
           background: var(--bg-main);
           border: 2.5px solid #9333ea;
-          box-shadow: 0 0 10px rgba(147, 51, 234, 0.6);
+          animation: dotPulseRing 2.6s infinite;
+          z-index: 2;
         }
         .edu-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
         .edu-title { font-size: 16px; font-weight: 700; color: var(--text-main); line-height: 1.35; }
@@ -1333,27 +1834,47 @@ function App() {
         }
         .skill-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+          grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
           gap: 12px;
           animation: fadeSlideIn 0.4s ease;
         }
-        .skill-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+        .skill-card {
+          padding: 16px 18px;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 10px;
+        }
+        .skill-icon-box {
+          width: 38px;
+          height: 38px;
+          border-radius: 10px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          background: rgba(148, 163, 184, 0.1);
+          border: 1px solid var(--card-border);
+          transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+        .skill-card:hover .skill-icon-box {
+          transform: scale(1.14) rotate(-5deg);
+          border-color: rgba(147, 51, 234, 0.55);
+          box-shadow: 0 0 14px rgba(147, 51, 234, 0.3);
+        }
+        .skill-card:hover {
+          box-shadow: 0 12px 28px rgba(147, 51, 234, 0.18);
+        }
         .skill-name { font-size: 14px; font-weight: 700; color: var(--text-main); }
         .skill-level-pill {
           font-size: 11px;
           font-weight: 600;
-          padding: 3px 9px;
+          padding: 4px 10px;
           border-radius: 999px;
           background: var(--pill-bg);
-          border: 1px solid rgba(147, 51, 234, 0.3);
+          border: 1px solid rgba(147, 51, 234, 0.32);
           color: var(--pill-text);
           white-space: nowrap;
-        }
-        .bar-bg { width: 100%; height: 6px; background: rgba(148, 163, 184, 0.22); border-radius: 999px; overflow: hidden; }
-        .bar-fill {
-          height: 100%;
-          border-radius: 999px;
-          background: linear-gradient(90deg, #9333ea, #06b6d4);
         }
 
         .proj-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
@@ -1493,15 +2014,30 @@ function App() {
           cursor: pointer; display: flex; justify-content: space-between;
         }
         .cmd-item:hover { background: rgba(147, 51, 234, 0.18); }
-        .back-top {
-          position: fixed; bottom: 20px; right: 20px; z-index: 90;
-          width: 42px; height: 42px; border-radius: 50%; border: none;
-          background: linear-gradient(135deg, #9333ea, #06b6d4);
-          color: #fff; font-size: 18px; cursor: pointer;
-          box-shadow: 0 8px 25px rgba(147, 51, 234, 0.4);
-          transition: all 0.3s;
+
+        /* স্মুথ Back to Top বাটন (স্ক্রল প্রোগ্রেস রিংসহ) */
+        .back-top-wrap {
+          position: fixed;
+          bottom: 22px;
+          right: 22px;
+          z-index: 90;
+          width: 46px;
+          height: 46px;
+          border-radius: 50%;
+          border: none;
+          background: var(--chip-bg);
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          box-shadow: 0 8px 25px rgba(147, 51, 234, 0.35);
+          animation: fadeSlideIn 0.3s ease;
+          transition: transform 0.25s ease, box-shadow 0.25s ease;
         }
-        .back-top:hover { transform: translateY(-4px) scale(1.08); }
+        .back-top-wrap:hover {
+          transform: translateY(-4px) scale(1.06);
+          box-shadow: 0 12px 30px rgba(6, 182, 212, 0.45);
+        }
 
         @media (max-width: 640px) {
           .nav-inner { padding: 12px 16px; }
@@ -1542,7 +2078,7 @@ function App() {
             width: 100%;
             gap: 10px;
           }
-          .btn-primary, .btn-secondary {
+          .btn-primary, .btn-resume, .btn-secondary {
             width: 100%;
             padding: 12px 16px;
             font-size: 13.5px;
@@ -1582,7 +2118,7 @@ function App() {
           .card-text { font-size: 13.5px; line-height: 1.68; }
 
           .timeline-wrap { padding-left: 18px; gap: 14px; }
-          .timeline-wrap::before { left: 4px; }
+          .timeline-track-line, .timeline-fill-line { left: 4px; }
           .timeline-dot { left: -19px; top: 20px; width: 10px; height: 10px; }
           .edu-title { font-size: 15px; }
           .edu-line { font-size: 12.5px; }
@@ -1631,9 +2167,12 @@ function App() {
           <a
             key={dot.id}
             href={`#${dot.id}`}
-            title={dot.label}
+            onClick={(e) => smoothScrollTo(e, dot.id)}
+            aria-label={dot.label}
             className={`side-dot-link ${activeSection === dot.id ? 'active' : ''}`}
-          />
+          >
+            <span className="side-dot-tooltip">{dot.label}</span>
+          </a>
         ))}
       </aside>
 
@@ -1656,7 +2195,7 @@ function App() {
 
       <header className="navbar">
         <div className="nav-inner">
-          <a href="#hero" className="brand">
+          <a href="#hero" onClick={(e) => smoothScrollTo(e, 'hero')} className="brand">
             <span className="brand-dot" />
             SEYAM<span style={{ color: '#0891b2' }}>.</span>
           </a>
@@ -1692,7 +2231,12 @@ function App() {
               { id: 'section-projects', label: '05. Projects' },
               { id: 'section-contact', label: '06. Contact' },
             ].map((item) => (
-              <a key={item.id} href={`#${item.id}`} className="dropdown-link" onClick={() => setMenuOpen(false)}>
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                className="dropdown-link"
+                onClick={(e) => smoothScrollTo(e, item.id)}
+              >
                 {item.label}
               </a>
             ))}
@@ -1701,10 +2245,10 @@ function App() {
       </header>
 
       <main className="container">
-        {/* হিরো সেকশন */}
+        {/* হিরো সেকশন (Staggered Entrance অ্যানিমেশনসহ) */}
         <section id="hero" className="hero">
           <div className="hero-text">
-            <div className="typewriter-pill">
+            <div className="typewriter-pill hero-stagger-1">
               <div className="ping-wrapper">
                 <div className="ping-ring" />
                 <div className="ping-core" />
@@ -1713,22 +2257,43 @@ function App() {
               <span className="cursor-blink">|</span>
             </div>
 
-            <h1 className="hero-title">MEHEDI HASAN SEYAM</h1>
-            <p className="hero-desc">
+            <h1 className="hero-title hero-stagger-2">MEHEDI HASAN SEYAM</h1>
+            <p className="hero-desc hero-stagger-3">
               I am Mehedi Hasan Seyam — a Computer Science and Engineering student passionate about programming, web development, and building practical projects. I am an aspiring Software Engineer, continuously learning and developing my technical skills.
             </p>
 
-            <div className="hero-btns">
-              <MagneticLink href="#section-projects" className="btn-primary">
-                Explore My Work
+            <div className="hero-btns hero-stagger-4">
+              <MagneticLink
+                href="#section-projects"
+                onClick={(e) => smoothScrollTo(e, 'section-projects')}
+                className="btn-primary"
+              >
+                <span>Explore My Work</span>
               </MagneticLink>
-              <MagneticLink href="#section-contact" className="btn-secondary">
-                Send Direct Message
+
+              <MagneticLink onClick={handleDownloadResume} className="btn-resume">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                <span>Download Resume</span>
+              </MagneticLink>
+
+              <MagneticLink
+                href="#section-contact"
+                onClick={(e) => smoothScrollTo(e, 'section-contact')}
+                className="btn-secondary"
+              >
+                <span>Send Message</span>
               </MagneticLink>
             </div>
           </div>
 
-          <div className="avatar-wrapper" onClick={() => setLightboxImg(`${process.env.PUBLIC_URL}/profile.jpeg`)}>
+          <div
+            className="avatar-wrapper hero-stagger-avatar"
+            onClick={() => setLightboxImg(`${process.env.PUBLIC_URL}/profile.jpeg`)}
+          >
             <div className="floating-chip chip-top">B.Sc. in CSE @ IUB</div>
             <div className="floating-chip chip-bottom">5+ Web Projects</div>
             <div className="avatar-glow" />
@@ -1744,28 +2309,16 @@ function App() {
           </div>
         </section>
 
-        {/* ডেভেলপার কোড উইজেট (Python -> JavaScript -> HTML) ও কুইক স্ট্যাটস */}
+        {/* ডেভেলপার কোড উইজেট ও কাউন্ট-আপ কুইক স্ট্যাটস */}
         <RevealBox>
           <div className="dev-showcase">
             <AnimatedDevCodeWindow />
 
             <div className="stats-grid">
-              <div className="stat-box">
-                <span className="stat-num">05+</span>
-                <span className="stat-lbl">Live Web Projects</span>
-              </div>
-              <div className="stat-box">
-                <span className="stat-num">3.12</span>
-                <span className="stat-lbl">B.Sc. CSE CGPA</span>
-              </div>
-              <div className="stat-box">
-                <span className="stat-num">09+</span>
-                <span className="stat-lbl">Core Tech & Tools</span>
-              </div>
-              <div className="stat-box">
-                <span className="stat-num">100%</span>
-                <span className="stat-lbl">Responsive Design</span>
-              </div>
+              <AnimatedStatBox target={5} padZero={true} suffix="+" label="Live Web Projects" />
+              <AnimatedStatBox target={3.12} decimals={2} label="B.Sc. CSE CGPA" />
+              <AnimatedStatBox target={9} padZero={true} suffix="+" label="Core Tech & Tools" />
+              <AnimatedStatBox target={100} suffix="%" label="Responsive Design" />
             </div>
           </div>
         </RevealBox>
@@ -1794,12 +2347,15 @@ function App() {
           </RevealBox>
         </section>
 
-        {/* 03. Academic Qualifications */}
+        {/* 03. Academic Qualifications (Animated Progress Timelineসহ) */}
         <section id="section-education" className="sec-block">
           <RevealBox>
             <div className="sec-label">03. Academic Qualifications</div>
           </RevealBox>
-          <div className="timeline-wrap">
+          <div className="timeline-wrap" ref={timelineRef}>
+            <div className="timeline-track-line" />
+            <div className="timeline-fill-line" style={{ height: `${timelineProgress}%` }} />
+
             <RevealBox delay={60}>
               <div className="timeline-item">
                 <div className="timeline-dot" />
@@ -1818,7 +2374,7 @@ function App() {
 
             <RevealBox delay={120}>
               <div className="timeline-item">
-                <div className="timeline-dot" style={{ borderColor: '#0891b2', boxShadow: '0 0 10px rgba(8, 145, 178, 0.6)' }} />
+                <div className="timeline-dot" style={{ borderColor: '#0891b2' }} />
                 <div className="glass-card">
                   <div className="edu-head">
                     <h3 className="edu-title">Higher Secondary Certificate (H.S.C)</h3>
@@ -1833,7 +2389,7 @@ function App() {
 
             <RevealBox delay={180}>
               <div className="timeline-item">
-                <div className="timeline-dot" style={{ borderColor: '#10b981', boxShadow: '0 0 10px rgba(16, 185, 129, 0.6)' }} />
+                <div className="timeline-dot" style={{ borderColor: '#10b981' }} />
                 <div className="glass-card">
                   <div className="edu-head">
                     <h3 className="edu-title">Secondary School Certificate (S.S.C)</h3>
@@ -1848,7 +2404,7 @@ function App() {
           </div>
         </section>
 
-        {/* 04. Skills & Languages */}
+        {/* 04. Skills & Languages (Micro-interaction Icon Glow + Level Badge) */}
         <section id="section-skills" className="sec-block">
           <RevealBox>
             <div className="sec-label">04. Skills & Languages</div>
@@ -1867,17 +2423,12 @@ function App() {
 
           <div key={activeSkillGroup.id} className="skill-grid">
             {activeSkillGroup.items.map((s) => (
-              <div key={s.name} className="glass-card">
-                <div className="skill-top">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '11px' }}>
-                    <SkillLogo type={s.icon} />
-                    <div className="skill-name">{s.name}</div>
-                  </div>
-                  <span className="skill-level-pill">{s.level}</span>
+              <div key={s.name} className="glass-card skill-card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '11px' }}>
+                  <SkillLogo type={s.icon} />
+                  <div className="skill-name">{s.name}</div>
                 </div>
-                <div className="bar-bg">
-                  <div className="bar-fill" style={{ width: s.pct }} />
-                </div>
+                <span className="skill-level-pill">{s.level}</span>
               </div>
             ))}
           </div>
@@ -2061,9 +2612,37 @@ function App() {
         </div>
       )}
 
+      {/* স্মুথ Back to Top বাটন (স্ক্রল প্রোগ্রেস রিংসহ) */}
       {showBackToTop && (
-        <button className="back-top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} title="Back to Top">
-          ↑
+        <button
+          className="back-top-wrap"
+          onClick={(e) => smoothScrollTo(e, 'hero')}
+          title="Back to Top"
+          aria-label="Back to Top"
+        >
+          <svg width="46" height="46" viewBox="0 0 46 46" style={{ position: 'absolute', inset: 0, transform: 'rotate(-90deg)' }}>
+            <circle cx="23" cy="23" r="20" fill="none" stroke="rgba(148, 163, 184, 0.25)" strokeWidth="2.5" />
+            <circle
+              cx="23"
+              cy="23"
+              r="20"
+              fill="none"
+              stroke="url(#backTopGrad)"
+              strokeWidth="2.5"
+              strokeDasharray="125.6"
+              strokeDashoffset={125.6 - (125.6 * scrollProgress) / 100}
+              strokeLinecap="round"
+            />
+            <defs>
+              <linearGradient id="backTopGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#9333ea" />
+                <stop offset="100%" stopColor="#06b6d4" />
+              </linearGradient>
+            </defs>
+          </svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'relative', zIndex: 2, color: 'var(--text-main)' }}>
+            <polyline points="18 15 12 9 6 15" />
+          </svg>
         </button>
       )}
 
