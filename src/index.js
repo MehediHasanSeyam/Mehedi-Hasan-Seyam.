@@ -44,7 +44,7 @@ function ParticleNetwork({ isLight }) {
     window.addEventListener('click', handleClick);
 
     const isMobile = window.innerWidth < 640;
-    const particleCount = isMobile ? 22 : Math.min(52, Math.floor(window.innerWidth / 25));
+    const particleCount = isMobile ? 20 : Math.min(52, Math.floor(window.innerWidth / 25));
     const particles = Array.from({ length: particleCount }, () => ({
       x: Math.random() * canvas.width,
       y: Math.random() * canvas.height,
@@ -60,7 +60,6 @@ function ParticleNetwork({ isLight }) {
     const animate = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // ক্লিক-রিপল ওয়েভ অ্যানিমেশন ও পার্টিকেল রিপালশন
       for (let r = ripples.length - 1; r >= 0; r--) {
         const rip = ripples[r];
         rip.radius += 5.5;
@@ -257,7 +256,7 @@ function AnimatedDevCodeWindow() {
   const [typed, setTyped] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [autoPlay, setAutoPlay] = useState(true);
-  const [runStatus, setRunStatus] = useState('idle'); // 'idle' | 'running' | 'done'
+  const [runStatus, setRunStatus] = useState('idle');
 
   useEffect(() => {
     const fullCode = snippets[index].code;
@@ -330,7 +329,7 @@ function AnimatedDevCodeWindow() {
   };
 
   return (
-    <div className="code-window" style={{ minHeight: '235px', display: 'flex', flexDirection: 'column' }}>
+    <div className="code-window" style={{ minHeight: '225px', display: 'flex', flexDirection: 'column' }}>
       <div className="code-bar">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <div className="win-dots">
@@ -338,10 +337,10 @@ function AnimatedDevCodeWindow() {
             <span className="win-dot" style={{ background: '#f59e0b' }} />
             <span className="win-dot" style={{ background: '#10b981' }} />
           </div>
-          <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{current.file}</span>
+          <span className="code-filename">{current.file}</span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
           {snippets.map((snip, idx) => (
             <button
               key={snip.lang}
@@ -376,6 +375,253 @@ function AnimatedDevCodeWindow() {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// ৪. ইন্টারঅ্যাক্টিভ CLI টার্মিনাল মোডাল (Mobile & Desktop Friendly)
+function InteractiveTerminalModal({ onClose, onDownloadResume, onToggleTheme, isLight, projects }) {
+  const [input, setInput] = useState('');
+  const [history, setHistory] = useState([
+    {
+      type: 'sys',
+      text: 'Welcome to SeyamOS v2.6 (IUB CSE Shell). Type "help" or tap a command chip above.',
+    },
+  ]);
+  const [cmdHistory, setCmdHistory] = useState([]);
+  const [histIdx, setHistIdx] = useState(-1);
+  const bottomRef = useRef(null);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [history]);
+
+  const executeCommand = (rawCmd) => {
+    const trimmed = rawCmd.trim();
+    const cmd = trimmed.toLowerCase();
+
+    if (!trimmed) return;
+
+    setCmdHistory((prev) => [trimmed, ...prev]);
+    setHistIdx(-1);
+
+    const newEntries = [{ type: 'cmd', text: trimmed }];
+
+    switch (cmd) {
+      case 'help':
+        newEntries.push({
+          type: 'out',
+          text: [
+            'Available Commands:',
+            '  whoami    - Developer profile & bio',
+            '  skills    - Technical & soft skills',
+            '  projects  - Portfolio projects & live links',
+            '  education - Academic qualifications',
+            '  contact   - Phone, email & social links',
+            '  cv        - Download PDF Resume',
+            '  theme     - Switch Dark / Light mode',
+            '  clear     - Clear terminal screen',
+            '  exit      - Close terminal',
+          ].join('\n'),
+        });
+        break;
+
+      case 'whoami':
+        newEntries.push({
+          type: 'out',
+          text: [
+            'Name       : Mehedi Hasan Seyam',
+            'Role       : B.Sc. in CSE Student & Aspiring Software Engineer',
+            'University : Independent University, Bangladesh (IUB)',
+            'Focus      : Frontend Web Dev, Python, JavaScript, React.js',
+            'Status     : Available for internships & entry-level roles',
+          ].join('\n'),
+        });
+        break;
+
+      case 'skills':
+        newEntries.push({
+          type: 'out',
+          text: [
+            '• Programming  : Python (Beginner), JavaScript (Learning)',
+            '• Web Dev      : HTML5, CSS3, Tailwind CSS (Intermediate), React.js',
+            '• Productivity : MS Word, MS PowerPoint, MS Excel',
+            '• Soft Skills  : Problem-Solving, Analytical Thinking, Teamwork',
+            '• Languages    : Bengali (Native), English (Proficient)',
+          ].join('\n'),
+        });
+        break;
+
+      case 'projects':
+        newEntries.push({
+          type: 'out',
+          text: projects
+            .map((p) => `[${p.num}] ${p.title}\n    Tech: ${p.tech.join(', ')}\n    Live: ${p.link}`)
+            .join('\n\n'),
+        });
+        break;
+
+      case 'education':
+        newEntries.push({
+          type: 'out',
+          text: [
+            '1. B.Sc. in CSE — Independent University, Bangladesh (IUB)',
+            '   2025 - Present | CGPA: 3.12 / 4.00',
+            '2. H.S.C (Science) — Principal Kazi Faruky College',
+            '   2024 | GPA: 4.62 / 5.00',
+            '3. S.S.C (Science) — Principal Kazi Faruky School',
+            '   2022 | GPA: 4.89 / 5.00',
+          ].join('\n'),
+        });
+        break;
+
+      case 'contact':
+        newEntries.push({
+          type: 'out',
+          text: [
+            'Phone    : +880 1759333003',
+            'Email    : mhs2700823@gmail.com',
+            'WhatsApp : wa.me/8801759333003',
+            'LinkedIn : linkedin.com/in/mehedi-hasan-seyam-7a8746430/',
+          ].join('\n'),
+        });
+        break;
+
+      case 'cv':
+      case 'resume':
+        newEntries.push({
+          type: 'sys',
+          text: '✔ Opening printable PDF Resume window...',
+        });
+        setTimeout(() => onDownloadResume(), 300);
+        break;
+
+      case 'theme':
+        onToggleTheme();
+        newEntries.push({
+          type: 'sys',
+          text: `✔ Theme switched to ${isLight ? 'Dark' : 'Light'} Mode.`,
+        });
+        break;
+
+      case 'clear':
+        setHistory([]);
+        setInput('');
+        return;
+
+      case 'exit':
+      case 'quit':
+        onClose();
+        return;
+
+      default:
+        newEntries.push({
+          type: 'err',
+          text: `Command not found: "${trimmed}". Type "help" for valid commands.`,
+        });
+    }
+
+    setHistory((prev) => [...prev, ...newEntries]);
+    setInput('');
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      executeCommand(input);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (cmdHistory.length > 0) {
+        const nextIdx = Math.min(histIdx + 1, cmdHistory.length - 1);
+        setHistIdx(nextIdx);
+        setInput(cmdHistory[nextIdx]);
+      }
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (histIdx > 0) {
+        const nextIdx = histIdx - 1;
+        setHistIdx(nextIdx);
+        setInput(cmdHistory[nextIdx]);
+      } else {
+        setHistIdx(-1);
+        setInput('');
+      }
+    }
+  };
+
+  const quickCommands = ['help', 'whoami', 'skills', 'projects', 'education', 'contact', 'cv', 'clear'];
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="term-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="term-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div className="win-dots">
+              <span
+                className="win-dot"
+                style={{ background: '#ef4444', cursor: 'pointer' }}
+                onClick={onClose}
+                title="Close"
+              />
+              <span className="win-dot" style={{ background: '#f59e0b' }} />
+              <span className="win-dot" style={{ background: '#10b981' }} />
+            </div>
+            <span className="term-title">seyam@iub-cse: ~</span>
+          </div>
+          <button type="button" onClick={onClose} className="term-close-btn">
+            ✕ Close
+          </button>
+        </div>
+
+        <div className="term-quick-bar">
+          {quickCommands.map((qc) => (
+            <button
+              key={qc}
+              type="button"
+              className="term-chip"
+              onClick={() => {
+                executeCommand(qc);
+                inputRef.current?.focus();
+              }}
+            >
+              {qc}
+            </button>
+          ))}
+        </div>
+
+        <div className="term-body" onClick={() => inputRef.current?.focus()}>
+          {history.map((item, idx) => (
+            <div key={idx} className={`term-line term-${item.type}`}>
+              {item.type === 'cmd' ? (
+                <div>
+                  <span className="term-prompt">$</span> {item.text}
+                </div>
+              ) : (
+                <pre className="term-pre">{item.text}</pre>
+              )}
+            </div>
+          ))}
+
+          <div className="term-input-row">
+            <span className="term-prompt">$</span>
+            <input
+              ref={inputRef}
+              type="text"
+              autoFocus
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="type command..."
+              className="term-input"
+              spellCheck={false}
+              autoComplete="off"
+              autoCapitalize="none"
+            />
+          </div>
+          <div ref={bottomRef} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -514,7 +760,7 @@ function WhatsAppIcon({ color = '#25d366', size = 16 }) {
   );
 }
 
-// অরিজিনাল ব্র্যান্ড ও স্কিল SVG লোগো (হোভার মাইক্রো-ইন্টারঅ্যাকশন ক্লাসসহ)
+// অরিজিনাল ব্র্যান্ড ও স্কিল SVG লোগো
 function SkillLogo({ type }) {
   switch (type) {
     case 'python':
@@ -693,10 +939,12 @@ function App() {
   const [skillTab, setSkillTab] = useState('prog');
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState('');
+  const [termOpen, setTermOpen] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [senderName, setSenderName] = useState('');
   const [senderMsg, setSenderMsg] = useState('');
   const [timelineProgress, setTimelineProgress] = useState(0);
+  const [showCvPrompt, setShowCvPrompt] = useState(false);
   const timelineRef = useRef(null);
 
   // লাইভ টাইপরাইটার অ্যানিমেশন
@@ -747,7 +995,7 @@ function App() {
     }
   };
 
-  // মাউস ট্র্যাকিং, স্ক্রল প্রোগ্রেস, অ্যাক্টিভ সেকশন ও টাইমলাইন অ্যানিমেশন
+  // মাউস ট্র্যাকিং, স্ক্রল প্রোগ্রেস, অ্যাক্টিভ সেকশন ও শর্টকাট
   useEffect(() => {
     const sectionIds = [
       'hero',
@@ -784,9 +1032,15 @@ function App() {
     const onKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setTermOpen(false);
         setCmdOpen((p) => !p);
+      } else if ((e.ctrlKey || e.metaKey) && e.key === '`') {
+        e.preventDefault();
+        setCmdOpen(false);
+        setTermOpen((p) => !p);
       } else if (e.key === 'Escape') {
         setCmdOpen(false);
+        setTermOpen(false);
         setLightboxImg(null);
       }
     };
@@ -800,6 +1054,14 @@ function App() {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('keydown', onKeyDown);
     };
+  }, []);
+
+  // QR Code স্ক্যান করে ?cv=1 লিংকে ঢুকলে Pop-up ব্লক এড়াতে প্রম্পট ব্যানার দেখানো হবে
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('cv') === '1') {
+      setShowCvPrompt(true);
+    }
   }, []);
 
   const projects = [
@@ -850,11 +1112,11 @@ function App() {
     },
   ];
 
-  // ৫টি আপডেট করা স্কিল ও ল্যাঙ্গুয়েজ ক্যাটাগরি (Percentage ছাড়া শুধু Level)
+  // ৫টি আপডেট করা স্কিল ও ল্যাঙ্গুয়েজ ক্যাটাগরি
   const skillCategories = [
     {
       id: 'prog',
-      label: '1. Programming Languages',
+      label: '1. Programming',
       items: [
         { icon: 'python', name: 'Python', level: 'Beginner' },
         { icon: 'js', name: 'JavaScript', level: 'Beginner (Learning)' },
@@ -862,7 +1124,7 @@ function App() {
     },
     {
       id: 'web',
-      label: '2. Web Development',
+      label: '2. Web Dev',
       items: [
         { icon: 'html', name: 'HTML5', level: 'Intermediate' },
         { icon: 'css', name: 'CSS3', level: 'Intermediate' },
@@ -872,7 +1134,7 @@ function App() {
     },
     {
       id: 'tools',
-      label: '3. Productivity Tools',
+      label: '3. Office Tools',
       items: [
         { icon: 'word', name: 'Microsoft Word', level: 'Intermediate' },
         { icon: 'excel', name: 'Microsoft Excel', level: 'Beginner' },
@@ -881,7 +1143,7 @@ function App() {
     },
     {
       id: 'soft',
-      label: '4. Soft & Professional Skills',
+      label: '4. Soft Skills',
       items: [
         { icon: 'problem', name: 'Problem-Solving Skills', level: 'Core Competency' },
         { icon: 'analytical', name: 'Analytical Thinking', level: 'Core Competency' },
@@ -902,199 +1164,483 @@ function App() {
     },
   ];
 
-  // প্রফেশনাল PDF রেজুমে জেনারেট ও ডাউনলোড ফাংশন
+  // প্রফেশনাল ২-কলাম PDF রেজুমে (Profile Photo + Live Scannable QR Code সহ)
   const handleDownloadResume = () => {
-    const resumeWindow = window.open('', '_blank', 'width=900,height=1100');
+    setShowCvPrompt(false);
+    const resumeWindow = window.open('', '_blank', 'width=940,height=1150');
     if (!resumeWindow) {
       alert('Please allow pop-ups in your browser to generate and download the PDF Resume.');
       return;
     }
+
+    const livePortfolioUrl = 'https://mehedihasanseyam.github.io/Mehedi-Hasan-Seyam/';
+    const cvQrUrl = `${livePortfolioUrl}?cv=1`;
+    const profileImgUrl = `${window.location.origin}${process.env.PUBLIC_URL}/profile.jpeg`;
+    const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=110x110&margin=4&data=${encodeURIComponent(cvQrUrl)}`;
 
     const resumeHTML = `
       <!DOCTYPE html>
       <html lang="en">
       <head>
         <meta charset="UTF-8" />
-        <title>Resume - Mehedi Hasan Seyam</title>
+        <title>CV - Mehedi Hasan Seyam</title>
         <style>
-          @page { size: A4; margin: 14mm 16mm; }
+          @page { size: A4; margin: 0; }
           * { box-sizing: border-box; margin: 0; padding: 0; }
           body {
-            font-family: 'Segoe UI', Arial, sans-serif;
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
             color: #1e293b;
-            line-height: 1.48;
-            font-size: 11.5px;
             background: #ffffff;
+            line-height: 1.45;
+            font-size: 10.5px;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
-          .header {
-            border-bottom: 2px solid #0f172a;
-            padding-bottom: 12px;
-            margin-bottom: 14px;
+          .page {
+            width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+          }
+          .banner {
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 60%, #0f172a 100%);
+            color: #ffffff;
+            padding: 20px 26px;
+            border-bottom: 4px solid #6366f1;
             display: flex;
             justify-content: space-between;
-            align-items: flex-end;
+            align-items: center;
             gap: 16px;
           }
+          .banner-profile {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex: 1.25;
+          }
+          .cv-photo {
+            width: 74px;
+            height: 74px;
+            border-radius: 50%;
+            object-fit: cover;
+            object-position: top center;
+            border: 2.5px solid #818cf8;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+            background: #1e293b;
+            flex-shrink: 0;
+          }
           .name {
-            font-size: 24px;
+            font-size: 22px;
             font-weight: 800;
-            letter-spacing: 0.6px;
-            color: #0f172a;
+            letter-spacing: 0.8px;
+            color: #ffffff;
+            line-height: 1.15;
           }
-          .tagline {
-            font-size: 12.5px;
+          .role-badge {
+            display: inline-block;
+            margin-top: 5px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: rgba(99, 102, 241, 0.25);
+            border: 1px solid rgba(129, 140, 248, 0.45);
+            color: #c7d2fe;
+            font-size: 10px;
             font-weight: 600;
-            color: #4f46e5;
-            margin-top: 2px;
+            letter-spacing: 0.3px;
           }
-          .contact-info {
+          .banner-contact-qr {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+          }
+          .banner-right {
             text-align: right;
-            font-size: 10.5px;
-            color: #334155;
-            line-height: 1.55;
+            font-size: 9.5px;
+            color: #cbd5e1;
+            line-height: 1.65;
           }
-          .contact-info a { color: #0369a1; text-decoration: none; }
-          .section { margin-bottom: 13px; }
+          .banner-right a {
+            color: #38bdf8;
+            text-decoration: none;
+            font-weight: 500;
+          }
+          .banner-right strong { color: #ffffff; }
+          .qr-box {
+            background: #ffffff;
+            padding: 4px;
+            border-radius: 8px;
+            text-align: center;
+            flex-shrink: 0;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+          }
+          .qr-box img {
+            width: 58px;
+            height: 58px;
+            display: block;
+            border-radius: 4px;
+          }
+          .qr-label {
+            font-size: 7px;
+            font-weight: 800;
+            color: #0f172a;
+            letter-spacing: 0.4px;
+            margin-top: 2px;
+            text-transform: uppercase;
+          }
+          .main-grid {
+            display: flex;
+            flex: 1;
+            padding: 18px 26px 20px;
+            gap: 20px;
+          }
+          .col-left {
+            flex: 1.55;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+          }
+          .col-right {
+            flex: 1;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 14px 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+          }
           .sec-title {
-            font-size: 12px;
+            font-size: 11px;
             font-weight: 800;
             text-transform: uppercase;
             letter-spacing: 1px;
             color: #0f172a;
-            border-bottom: 1px solid #cbd5e1;
-            padding-bottom: 3px;
-            margin-bottom: 7px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding-bottom: 4px;
+            margin-bottom: 8px;
+            border-bottom: 1.5px solid #e2e8f0;
           }
-          .item { margin-bottom: 8px; }
-          .item-head {
+          .sec-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 2px;
+            background: linear-gradient(135deg, #6366f1, #06b6d4);
+            flex-shrink: 0;
+          }
+          .obj-text {
+            color: #334155;
+            font-size: 10px;
+            line-height: 1.55;
+            text-align: justify;
+          }
+          .proj-card {
+            border-left: 2.5px solid #6366f1;
+            padding-left: 10px;
+            margin-bottom: 9px;
+          }
+          .proj-card:last-child { margin-bottom: 0; }
+          .proj-head {
             display: flex;
             justify-content: space-between;
-            font-weight: 700;
-            color: #0f172a;
-            font-size: 11.5px;
+            align-items: baseline;
+            gap: 8px;
           }
-          .item-sub { color: #475569; font-size: 11px; }
-          .skills-table { width: 100%; border-collapse: collapse; }
-          .skills-table td {
-            padding: 3.5px 0;
-            vertical-align: top;
-            font-size: 11px;
-          }
-          .skill-cat {
-            width: 175px;
+          .proj-title {
+            font-size: 10.8px;
             font-weight: 700;
             color: #0f172a;
           }
-          .proj-item { margin-bottom: 7px; }
-          .proj-title { font-weight: 700; color: #0f172a; }
-          .proj-link { font-size: 10px; color: #0369a1; text-decoration: none; }
-          .proj-tech { font-size: 10px; color: #475569; font-style: italic; }
-          @media print {
-            body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          .proj-sub {
+            font-size: 9px;
+            color: #4f46e5;
+            font-weight: 600;
+          }
+          .proj-link {
+            font-size: 8.8px;
+            color: #0284c7;
+            text-decoration: none;
+            word-break: break-all;
+            display: block;
+            margin: 1px 0 3px;
+          }
+          .proj-desc {
+            font-size: 9.8px;
+            color: #475569;
+            line-height: 1.45;
+          }
+          .tech-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 4px;
+          }
+          .tech-tag {
+            font-size: 8.2px;
+            font-weight: 600;
+            padding: 1.5px 6px;
+            border-radius: 4px;
+            background: #eef2ff;
+            color: #4338ca;
+            border: 1px solid #c7d2fe;
+          }
+          .edu-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 7px;
+            padding: 8px 10px;
+            margin-bottom: 7px;
+          }
+          .edu-card:last-child { margin-bottom: 0; }
+          .edu-deg {
+            font-size: 10.2px;
+            font-weight: 700;
+            color: #0f172a;
+          }
+          .edu-inst {
+            font-size: 9.5px;
+            color: #334155;
+            margin-top: 2px;
+          }
+          .edu-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 4px;
+            font-size: 8.8px;
+            color: #64748b;
+            font-weight: 600;
+          }
+          .gpa-pill {
+            background: #ecfeff;
+            color: #0e7490;
+            border: 1px solid #a5f3fc;
+            padding: 1px 6px;
+            border-radius: 999px;
+            font-weight: 700;
+          }
+          .skill-group { margin-bottom: 7px; }
+          .skill-group:last-child { margin-bottom: 0; }
+          .skill-group-title {
+            font-size: 9px;
+            font-weight: 700;
+            color: #475569;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+          }
+          .pill-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+          }
+          .skill-pill {
+            font-size: 9px;
+            font-weight: 600;
+            padding: 2px 6.5px;
+            border-radius: 5px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            color: #1e293b;
+          }
+          .skill-pill span {
+            color: #64748b;
+            font-weight: 500;
+            font-size: 8px;
+          }
+          .lang-row {
+            display: flex;
+            justify-content: space-between;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            padding: 4.5px 8px;
+            border-radius: 6px;
+            margin-bottom: 5px;
+            font-size: 9.8px;
+          }
+          .lang-row:last-child { margin-bottom: 0; }
+          .cv-footer {
+            margin-top: auto;
+            padding: 8px 26px 12px;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            font-size: 8.5px;
+            color: #64748b;
           }
         </style>
       </head>
       <body>
-        <div class="header">
-          <div>
-            <div class="name">MEHEDI HASAN SEYAM</div>
-            <div class="tagline">Computer Science & Engineering Student | Aspiring Software Engineer</div>
-          </div>
-          <div class="contact-info">
-            <div>Phone: <strong>01759333003</strong></div>
-            <div>Email: <a href="mailto:mhs2700823@gmail.com">mhs2700823@gmail.com</a></div>
-            <div>LinkedIn: <a href="https://www.linkedin.com/in/mehedi-hasan-seyam-7a8746430/">linkedin.com/in/mehedi-hasan-seyam</a></div>
-            <div>Portfolio: <a href="https://mehedihasanseyam.github.io/Mehedi-Hasan-Seyam/">mehedihasanseyam.github.io</a></div>
-          </div>
-        </div>
-
-        <div class="section">
-          <div class="sec-title">Career Objective</div>
-          <p>
-            A motivated and dedicated Computer Science and Engineering student seeking an opportunity to apply my academic knowledge, technical skills, and problem-solving abilities in a professional environment. Eager to contribute to the success of an organization while continuously learning, developing new skills, and growing both personally and professionally.
-          </p>
-        </div>
-
-        <div class="section">
-          <div class="sec-title">Academic Qualifications</div>
-          <div class="item">
-            <div class="item-head">
-              <span>Bachelor of Science (B.Sc.) in Computer Science and Engineering (CSE)</span>
-              <span>2025 – Present | CGPA: 3.12 / 4.00</span>
-            </div>
-            <div class="item-sub">Independent University, Bangladesh (IUB) — School of Engineering, Technology and Sciences (SETS)</div>
-          </div>
-          <div class="item">
-            <div class="item-head">
-              <span>Higher Secondary Certificate (H.S.C) — Science</span>
-              <span>2024 | GPA: 4.62 / 5.00</span>
-            </div>
-            <div class="item-sub">Principal Kazi Faruky College • Cumilla Board</div>
-          </div>
-          <div class="item">
-            <div class="item-head">
-              <span>Secondary School Certificate (S.S.C) — Science</span>
-              <span>2022 | GPA: 4.89 / 5.00</span>
-            </div>
-            <div class="item-sub">Principal Kazi Faruky School • Cumilla Board</div>
-          </div>
-        </div>
-
-        <div class="section">
-          <div class="sec-title">Skills & Languages</div>
-          <table class="skills-table">
-            <tr>
-              <td class="skill-cat">Programming Languages:</td>
-              <td>Python (Beginner), JavaScript (Beginner - Learning)</td>
-            </tr>
-            <tr>
-              <td class="skill-cat">Web Development:</td>
-              <td>HTML5 (Intermediate), CSS3 (Intermediate), Tailwind CSS (Intermediate), React.js (Beginner - Learning)</td>
-            </tr>
-            <tr>
-              <td class="skill-cat">Productivity Tools:</td>
-              <td>Microsoft Word (Intermediate), Microsoft PowerPoint (Intermediate), Microsoft Excel (Beginner)</td>
-            </tr>
-            <tr>
-              <td class="skill-cat">Soft & Professional Skills:</td>
-              <td>Problem-Solving Skills, Analytical Thinking, Communication Skills, Teamwork & Collaboration, Time Management, Adaptability, Continuous Learning</td>
-            </tr>
-            <tr>
-              <td class="skill-cat">Languages:</td>
-              <td>Bengali (Native), English (Proficient)</td>
-            </tr>
-          </table>
-        </div>
-
-        <div class="section">
-          <div class="sec-title">Projects & Practical Work</div>
-          ${projects
-            .map(
-              (p) => `
-            <div class="proj-item">
-              <div class="item-head">
-                <span class="proj-title">${p.title} <span style="font-weight:400; color:#475569;">(${p.subtitle})</span></span>
-                <a class="proj-link" href="${p.link}">${p.link}</a>
+        <div class="page">
+          <div class="banner">
+            <div class="banner-profile">
+              <img
+                src="${profileImgUrl}"
+                alt="Mehedi Hasan Seyam"
+                class="cv-photo"
+                onerror="this.style.display='none'"
+              />
+              <div>
+                <div class="name">MEHEDI HASAN SEYAM</div>
+                <div class="role-badge">B.Sc. in CSE Student • Aspiring Software Engineer</div>
               </div>
-              <p>${p.description}</p>
-              <div class="proj-tech">Technologies: ${p.tech.join(', ')}</div>
-            </div>`
-            )
-            .join('')}
-        </div>
+            </div>
 
-        <div class="section">
-          <div class="sec-title">Experience</div>
-          <p>
-            Currently seeking entry-level opportunities; gained practical knowledge and hands-on experience through academic projects, coursework, and self-directed web development projects.
-          </p>
+            <div class="banner-contact-qr">
+              <div class="banner-right">
+                <div>Phone: <strong>+880 1759333003</strong></div>
+                <div>Email: <a href="mailto:mhs2700823@gmail.com">mhs2700823@gmail.com</a></div>
+                <div>LinkedIn: <a href="https://www.linkedin.com/in/mehedi-hasan-seyam-7a8746430/">linkedin.com/in/mehedi-hasan-seyam</a></div>
+                <div>Portfolio: <a href="${livePortfolioUrl}">mehedihasanseyam.github.io</a></div>
+              </div>
+              <div class="qr-box">
+                <img src="${qrCodeUrl}" alt="CV QR Code" />
+                <div class="qr-label">Scan Live CV</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="main-grid">
+            <div class="col-left">
+              <div>
+                <div class="sec-title"><span class="sec-dot"></span>Career Objective</div>
+                <p class="obj-text">
+                  A motivated and dedicated Computer Science and Engineering student seeking an opportunity to apply my academic knowledge, technical skills, and problem-solving abilities in a professional environment. Eager to contribute to the success of an organization while continuously learning, developing new skills, and growing both personally and professionally.
+                </p>
+              </div>
+
+              <div>
+                <div class="sec-title"><span class="sec-dot"></span>Projects & Practical Work</div>
+                ${projects
+                  .map(
+                    (p) => `
+                  <div class="proj-card">
+                    <div class="proj-head">
+                      <span class="proj-title">${p.title}</span>
+                      <span class="proj-sub">${p.subtitle}</span>
+                    </div>
+                    <a class="proj-link" href="${p.link}">${p.link}</a>
+                    <p class="proj-desc">${p.description}</p>
+                    <div class="tech-tags">
+                      ${p.tech.map((t) => `<span class="tech-tag">${t}</span>`).join('')}
+                    </div>
+                  </div>`
+                  )
+                  .join('')}
+              </div>
+
+              <div>
+                <div class="sec-title"><span class="sec-dot"></span>Experience</div>
+                <p class="obj-text">
+                  Currently seeking entry-level opportunities; gained practical knowledge and hands-on experience through academic projects, coursework, and self-directed web development projects.
+                </p>
+              </div>
+            </div>
+
+            <div class="col-right">
+              <div>
+                <div class="sec-title"><span class="sec-dot"></span>Academic Qualifications</div>
+
+                <div class="edu-card">
+                  <div class="edu-deg">B.Sc. in Computer Science & Engineering</div>
+                  <div class="edu-inst">Independent University, Bangladesh (IUB)</div>
+                  <div class="edu-meta">
+                    <span>2025 – Present</span>
+                    <span class="gpa-pill">CGPA: 3.12 / 4.00</span>
+                  </div>
+                </div>
+
+                <div class="edu-card">
+                  <div class="edu-deg">Higher Secondary Certificate (H.S.C)</div>
+                  <div class="edu-inst">Principal Kazi Faruky College • Science</div>
+                  <div class="edu-meta">
+                    <span>Cumilla Board • 2024</span>
+                    <span class="gpa-pill">GPA: 4.62 / 5.00</span>
+                  </div>
+                </div>
+
+                <div class="edu-card">
+                  <div class="edu-deg">Secondary School Certificate (S.S.C)</div>
+                  <div class="edu-inst">Principal Kazi Faruky School • Science</div>
+                  <div class="edu-meta">
+                    <span>Cumilla Board • 2022</span>
+                    <span class="gpa-pill">GPA: 4.89 / 5.00</span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div class="sec-title"><span class="sec-dot"></span>Technical & Office Skills</div>
+
+                <div class="skill-group">
+                  <div class="skill-group-title">Programming</div>
+                  <div class="pill-wrap">
+                    <span class="skill-pill">Python <span>(Beginner)</span></span>
+                    <span class="skill-pill">JavaScript <span>(Learning)</span></span>
+                  </div>
+                </div>
+
+                <div class="skill-group">
+                  <div class="skill-group-title">Web Development</div>
+                  <div class="pill-wrap">
+                    <span class="skill-pill">HTML5 <span>(Intermediate)</span></span>
+                    <span class="skill-pill">CSS3 <span>(Intermediate)</span></span>
+                    <span class="skill-pill">Tailwind CSS <span>(Intermediate)</span></span>
+                    <span class="skill-pill">React.js <span>(Learning)</span></span>
+                  </div>
+                </div>
+
+                <div class="skill-group">
+                  <div class="skill-group-title">Productivity Tools</div>
+                  <div class="pill-wrap">
+                    <span class="skill-pill">MS Word <span>(Intermediate)</span></span>
+                    <span class="skill-pill">MS PowerPoint <span>(Intermediate)</span></span>
+                    <span class="skill-pill">MS Excel <span>(Beginner)</span></span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div class="sec-title"><span class="sec-dot"></span>Soft Skills</div>
+                <div class="pill-wrap">
+                  <span class="skill-pill">Problem-Solving</span>
+                  <span class="skill-pill">Analytical Thinking</span>
+                  <span class="skill-pill">Communication</span>
+                  <span class="skill-pill">Teamwork</span>
+                  <span class="skill-pill">Time Management</span>
+                  <span class="skill-pill">Adaptability</span>
+                  <span class="skill-pill">Continuous Learning</span>
+                </div>
+              </div>
+
+              <div>
+                <div class="sec-title"><span class="sec-dot"></span>Languages</div>
+                <div class="lang-row">
+                  <strong>Bengali</strong>
+                  <span style="color:#0e7490; font-weight:700;">Native</span>
+                </div>
+                <div class="lang-row">
+                  <strong>English</strong>
+                  <span style="color:#4338ca; font-weight:700;">Proficient</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="cv-footer">
+            <span>Curriculum Vitae — Mehedi Hasan Seyam</span>
+            <span>Interactive Portfolio: mehedihasanseyam.github.io/Mehedi-Hasan-Seyam</span>
+          </div>
         </div>
 
         <script>
           window.onload = function() {
             setTimeout(function() {
               window.print();
-            }, 300);
+            }, 600);
           };
         </script>
       </body>
@@ -1123,6 +1669,7 @@ function App() {
   };
 
   const commandActions = [
+    { label: 'Open Interactive Terminal (>_)', action: () => setTermOpen(true) },
     { label: 'Download Professional PDF Resume', action: handleDownloadResume },
     { label: `Switch to ${isLight ? 'Dark' : 'Light'} Mode`, action: toggleTheme },
     { label: '01. Career Objective', action: () => smoothScrollTo(null, 'section-objective') },
@@ -1206,6 +1753,40 @@ function App() {
           color: var(--text-main);
           transition: background-color 0.35s ease, color 0.35s ease;
         }
+        .cv-banner {
+          position: relative;
+          z-index: 60;
+          background: linear-gradient(90deg, #4f46e5, #0891b2);
+          color: #ffffff;
+          padding: 12px 16px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 12px;
+          flex-wrap: wrap;
+          font-size: 13px;
+          font-weight: 600;
+          box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+        }
+        .cv-banner-btn {
+          background: #ffffff;
+          color: #0f172a;
+          border: none;
+          padding: 7px 14px;
+          border-radius: 8px;
+          font-size: 12.5px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .cv-banner-close {
+          background: transparent;
+          border: 1px solid rgba(255, 255, 255, 0.5);
+          color: #ffffff;
+          padding: 5px 10px;
+          border-radius: 8px;
+          font-size: 12px;
+          cursor: pointer;
+        }
         .bg-grid {
           position: fixed;
           inset: 0;
@@ -1271,7 +1852,6 @@ function App() {
           100% { box-shadow: 0 0 0 0 rgba(147, 51, 234, 0); }
         }
 
-        /* Hero Staggered Entrance ক্লাসসমূহ */
         .hero-stagger-1 { animation: heroStagger 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both; }
         .hero-stagger-2 { animation: heroStagger 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both; }
         .hero-stagger-3 { animation: heroStagger 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.27s both; }
@@ -1290,7 +1870,6 @@ function App() {
           transition: width 0.12s ease-out;
         }
 
-        /* উন্নত ফ্লোটিং সেকশন ডট নেভিগেশন ও হোভার টুলটিপ */
         .side-dots {
           position: fixed;
           right: 22px;
@@ -1359,10 +1938,11 @@ function App() {
         .nav-inner {
           max-width: 920px;
           margin: 0 auto;
-          padding: 14px 20px;
+          padding: 13px 20px;
           display: flex;
           justify-content: space-between;
           align-items: center;
+          gap: 8px;
         }
         .brand {
           font-size: 19px;
@@ -1373,6 +1953,7 @@ function App() {
           display: flex;
           align-items: center;
           gap: 8px;
+          flex-shrink: 0;
         }
         .brand-dot {
           width: 9px; height: 9px;
@@ -1381,6 +1962,27 @@ function App() {
           box-shadow: 0 0 12px #9333ea;
         }
         .nav-actions { display: flex; align-items: center; gap: 8px; }
+        .btn-term {
+          background: rgba(16, 185, 129, 0.12);
+          border: 1px solid rgba(16, 185, 129, 0.4);
+          color: #10b981;
+          padding: 7px 12px;
+          border-radius: 10px;
+          font-family: 'Consolas', monospace;
+          font-size: 12px;
+          font-weight: 700;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          transition: all 0.25s;
+        }
+        .btn-term:hover {
+          background: #10b981;
+          color: #ffffff;
+          box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35);
+          transform: translateY(-1px);
+        }
         .btn-jump {
           background: var(--card-bg);
           border: 1px solid var(--card-border);
@@ -1431,6 +2033,7 @@ function App() {
           border-radius: 10px;
           cursor: pointer;
           font-size: 16px;
+          line-height: 1;
           transition: all 0.25s;
         }
         .btn-menu:hover { background: rgba(168, 85, 247, 0.2); border-color: #9333ea; }
@@ -1461,6 +2064,97 @@ function App() {
           background: rgba(168, 85, 247, 0.16);
           color: var(--text-main);
           transform: translateX(4px);
+        }
+
+        .term-modal {
+          width: 100%;
+          max-width: 680px;
+          background: #070b14;
+          border: 1px solid rgba(16, 185, 129, 0.45);
+          border-radius: 16px;
+          overflow: hidden;
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+          font-family: 'Consolas', 'Courier New', monospace;
+          animation: fadeSlideIn 0.22s ease;
+        }
+        .term-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 10px 14px;
+          background: #0f172a;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .term-title {
+          color: #94a3b8;
+          font-size: 12px;
+          font-weight: 600;
+        }
+        .term-close-btn {
+          background: rgba(239, 68, 68, 0.14);
+          border: 1px solid rgba(239, 68, 68, 0.35);
+          color: #f87171;
+          padding: 4px 10px;
+          border-radius: 6px;
+          font-size: 11px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .term-close-btn:hover { background: #ef4444; color: #fff; }
+        .term-quick-bar {
+          display: flex;
+          gap: 6px;
+          flex-wrap: wrap;
+          padding: 8px 12px;
+          background: rgba(15, 23, 42, 0.7);
+          border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .term-chip {
+          background: rgba(16, 185, 129, 0.1);
+          border: 1px solid rgba(16, 185, 129, 0.3);
+          color: #34d399;
+          padding: 4px 10px;
+          border-radius: 6px;
+          font-family: 'Consolas', monospace;
+          font-size: 11px;
+          cursor: pointer;
+          flex-shrink: 0;
+          transition: all 0.2s;
+        }
+        .term-chip:hover { background: #10b981; color: #040710; font-weight: 700; }
+        .term-body {
+          padding: 14px;
+          height: 320px;
+          overflow-y: auto;
+          font-size: 12.5px;
+          line-height: 1.65;
+          color: #e2e8f0;
+          cursor: text;
+        }
+        .term-line { margin-bottom: 10px; }
+        .term-prompt { color: #10b981; font-weight: 700; margin-right: 8px; }
+        .term-pre {
+          font-family: inherit;
+          white-space: pre-wrap;
+          word-break: break-word;
+          margin: 0;
+        }
+        .term-sys .term-pre { color: #38bdf8; }
+        .term-out .term-pre { color: #cbd5e1; }
+        .term-err .term-pre { color: #f87171; }
+        .term-input-row {
+          display: flex;
+          align-items: center;
+          margin-top: 6px;
+        }
+        .term-input {
+          flex: 1;
+          background: transparent;
+          border: none;
+          outline: none;
+          color: #f8fafc;
+          font-family: inherit;
+          font-size: 13px;
         }
 
         .container {
@@ -1654,6 +2348,10 @@ function App() {
           background: rgba(148, 163, 184, 0.08);
           border-bottom: 1px solid var(--card-border);
         }
+        .code-filename {
+          font-size: 11px;
+          color: var(--text-muted);
+        }
         .code-tab-btn {
           background: transparent;
           border: 1px solid transparent;
@@ -1760,7 +2458,6 @@ function App() {
         }
         .card-text { font-size: 14px; line-height: 1.75; color: var(--text-body); }
 
-        /* অ্যানিমেটেড একাডেমিক টাইমলাইন */
         .timeline-wrap {
           position: relative;
           padding-left: 24px;
@@ -1817,7 +2514,7 @@ function App() {
 
         .tab-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
         .tab-btn {
-          padding: 8px 13px;
+          padding: 8px 14px;
           border-radius: 10px;
           font-size: 12px;
           font-weight: 600;
@@ -1825,6 +2522,7 @@ function App() {
           border: 1px solid var(--card-border);
           background: var(--card-bg);
           color: var(--text-muted);
+          white-space: nowrap;
           transition: all 0.25s;
         }
         .tab-btn.active, .tab-btn:hover {
@@ -1888,6 +2586,7 @@ function App() {
           border: 1px solid var(--card-border);
           background: var(--card-bg);
           color: var(--text-muted);
+          white-space: nowrap;
           transition: all 0.25s;
         }
         .filter-btn.active, .filter-btn:hover {
@@ -1945,7 +2644,7 @@ function App() {
           background: var(--input-bg);
           border: 1px solid var(--card-border);
           color: var(--text-main);
-          font-size: 13.5px;
+          font-size: 14px;
           outline: none;
         }
         .input-box:focus { border-color: #9333ea; }
@@ -2001,7 +2700,7 @@ function App() {
         .modal-backdrop {
           position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78);
           backdrop-filter: blur(8px); z-index: 200;
-          display: flex; align-items: center; justify-content: center; padding: 16px;
+          display: flex; align-items: center; justify-content: center; padding: 14px;
         }
         .cmd-box {
           width: 100%; max-width: 440px;
@@ -2015,7 +2714,6 @@ function App() {
         }
         .cmd-item:hover { background: rgba(147, 51, 234, 0.18); }
 
-        /* স্মুথ Back to Top বাটন (স্ক্রল প্রোগ্রেস রিংসহ) */
         .back-top-wrap {
           position: fixed;
           bottom: 22px;
@@ -2040,23 +2738,42 @@ function App() {
         }
 
         @media (max-width: 640px) {
-          .nav-inner { padding: 12px 16px; }
-          .brand { font-size: 17px; }
+          .nav-inner { padding: 11px 14px; }
+          .brand { font-size: 16.5px; letter-spacing: 1px; }
+          .nav-actions { gap: 6px; }
           .btn-jump { display: none; }
-          .btn-theme { padding: 6px 10px; font-size: 11.5px; }
-          .btn-menu { padding: 6px 10px; font-size: 15px; }
-          .dropdown-nav {
-            padding: 12px 16px 16px;
-            grid-template-columns: repeat(2, 1fr);
-          }
+          .btn-term { padding: 7px 10px; font-size: 12px; }
+          .btn-term .term-btn-txt { display: none; }
+          .btn-theme { padding: 7px 10px; font-size: 13px; }
+          .btn-theme .theme-btn-txt { display: none; }
+          .btn-menu { padding: 7px 10px; font-size: 15px; }
 
-          .container { padding: 26px 16px 0; }
+          .dropdown-nav {
+            padding: 12px 14px 16px;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+          }
+          .dropdown-link { padding: 11px 12px; font-size: 12px; }
+
+          .term-modal { max-height: 85vh; display: flex; flex-direction: column; }
+          .term-quick-bar {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            padding: 8px 10px;
+          }
+          .term-quick-bar::-webkit-scrollbar { display: none; }
+          .term-body { height: 260px; font-size: 12px; padding: 12px; }
+          .term-input { font-size: 16px; }
+
+          .container { padding: 24px 15px 0; }
 
           .hero {
             flex-direction: column-reverse;
             text-align: center;
-            gap: 24px;
-            margin-bottom: 28px;
+            gap: 22px;
+            margin-bottom: 26px;
           }
           .hero-text { min-width: 100%; }
           .typewriter-pill {
@@ -2065,18 +2782,18 @@ function App() {
             margin: 0 auto 12px;
           }
           .hero-title {
-            font-size: 27px;
+            font-size: 26px;
             margin-bottom: 10px;
           }
           .hero-desc {
             font-size: 13.5px;
-            line-height: 1.65;
-            margin-bottom: 20px;
+            line-height: 1.68;
+            margin-bottom: 18px;
           }
           .hero-btns {
             flex-direction: column;
             width: 100%;
-            gap: 10px;
+            gap: 9px;
           }
           .btn-primary, .btn-resume, .btn-secondary {
             width: 100%;
@@ -2085,31 +2802,32 @@ function App() {
           }
 
           .avatar-box {
-            width: 185px;
-            height: 240px;
+            width: 175px;
+            height: 228px;
           }
           .floating-chip {
             font-size: 10px;
-            padding: 5px 9px;
+            padding: 4px 8px;
           }
-          .chip-top { top: -8px; right: -8px; }
-          .chip-bottom { bottom: -8px; left: -8px; }
+          .chip-top { top: -8px; right: -6px; }
+          .chip-bottom { bottom: -8px; left: -6px; }
 
           .dev-showcase {
             grid-template-columns: 1fr;
-            gap: 14px;
-            margin-bottom: 34px;
+            gap: 12px;
+            margin-bottom: 30px;
           }
-          .code-window { font-size: 11.5px; }
+          .code-window { font-size: 11px; min-height: auto; }
+          .code-filename { display: none; }
           .code-body { padding: 12px; }
           .stats-grid { gap: 10px; }
           .stat-box { padding: 13px 12px; }
-          .stat-num { font-size: 20px; }
+          .stat-num { font-size: 19px; }
           .stat-lbl { font-size: 11px; }
 
           .sec-block {
-            padding-top: 28px;
-            margin-bottom: 32px;
+            padding-top: 26px;
+            margin-bottom: 30px;
           }
           .glass-card {
             padding: 16px;
@@ -2123,24 +2841,34 @@ function App() {
           .edu-title { font-size: 15px; }
           .edu-line { font-size: 12.5px; }
 
-          .tab-bar { gap: 6px; }
+          .tab-bar, .filter-group {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            padding-bottom: 4px;
+          }
+          .tab-bar::-webkit-scrollbar, .filter-group::-webkit-scrollbar { display: none; }
           .tab-btn {
-            flex: 1 1 auto;
-            text-align: center;
-            padding: 8px 10px;
-            font-size: 11.5px;
+            flex: 0 0 auto;
+            padding: 8px 13px;
+            font-size: 12px;
           }
           .skill-grid { grid-template-columns: 1fr; gap: 10px; }
+          .skill-card { padding: 14px; }
+          .skill-name { font-size: 13.5px; }
+          .skill-level-pill { font-size: 10.5px; padding: 4px 9px; }
 
           .proj-header { flex-direction: column; align-items: flex-start; gap: 10px; }
           .filter-group { width: 100%; }
-          .filter-btn { font-size: 11.5px; padding: 5px 11px; }
+          .filter-btn { font-size: 11.5px; padding: 6px 12px; }
           .proj-top { flex-direction: column; gap: 10px; }
-          .btn-demo { width: 100%; text-align: center; padding: 9px 14px; }
+          .btn-demo { width: 100%; text-align: center; padding: 10px 14px; }
 
           .contact-top { flex-direction: column; align-items: flex-start; }
           .contact-top .btn-jump { display: flex; width: 100%; justify-content: center; }
           .form-grid { grid-template-columns: 1fr; }
+          .input-box { font-size: 16px; }
           .btn-wa { width: 100%; padding: 12px; }
 
           .social-row {
@@ -2150,11 +2878,34 @@ function App() {
           }
           .social-btn {
             width: 100%;
-            padding: 10px 10px;
+            padding: 10px;
             font-size: 12px;
+          }
+          .social-btn:last-child {
+            grid-column: span 2;
+          }
+
+          .back-top-wrap {
+            bottom: 16px;
+            right: 16px;
+            width: 42px;
+            height: 42px;
           }
         }
       `}</style>
+
+      {/* QR Code স্ক্যান করে (?cv=1) ঢুকলে এই ব্যানারটি দেখাবে */}
+      {showCvPrompt && (
+        <div className="cv-banner">
+          <span>Your CV is ready to view & download!</span>
+          <button type="button" className="cv-banner-btn" onClick={handleDownloadResume}>
+            Open & Print CV
+          </button>
+          <button type="button" className="cv-banner-close" onClick={() => setShowCvPrompt(false)}>
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* টপ স্ক্রল প্রোগ্রেস বার */}
       <div className="scroll-bar-track">
@@ -2202,12 +2953,23 @@ function App() {
 
           <div className="nav-actions">
             <button
+              className="btn-term"
+              onClick={() => setTermOpen(true)}
+              title="Open Interactive Terminal (Ctrl + `)"
+              aria-label="Interactive Terminal"
+            >
+              <span>&gt;_</span>
+              <span className="term-btn-txt">Terminal</span>
+            </button>
+
+            <button
               className="btn-theme"
               onClick={toggleTheme}
               title={`Switch to ${isLight ? 'Dark' : 'Light'} Mode`}
+              aria-label="Toggle Theme"
             >
               <span>{isLight ? '🌙' : '☀️'}</span>
-              <span>{isLight ? 'Dark' : 'Light'}</span>
+              <span className="theme-btn-txt">{isLight ? 'Dark' : 'Light'}</span>
             </button>
 
             <button className="btn-jump" onClick={() => setCmdOpen(true)}>
@@ -2245,7 +3007,6 @@ function App() {
       </header>
 
       <main className="container">
-        {/* হিরো সেকশন (Staggered Entrance অ্যানিমেশনসহ) */}
         <section id="hero" className="hero">
           <div className="hero-text">
             <div className="typewriter-pill hero-stagger-1">
@@ -2309,7 +3070,6 @@ function App() {
           </div>
         </section>
 
-        {/* ডেভেলপার কোড উইজেট ও কাউন্ট-আপ কুইক স্ট্যাটস */}
         <RevealBox>
           <div className="dev-showcase">
             <AnimatedDevCodeWindow />
@@ -2323,7 +3083,6 @@ function App() {
           </div>
         </RevealBox>
 
-        {/* 01. Career Objective */}
         <section id="section-objective" className="sec-block">
           <RevealBox>
             <div className="sec-label">01. Career Objective</div>
@@ -2335,7 +3094,6 @@ function App() {
           </RevealBox>
         </section>
 
-        {/* 02. Experience */}
         <section id="section-experience" className="sec-block">
           <RevealBox>
             <div className="sec-label">02. Experience</div>
@@ -2347,7 +3105,6 @@ function App() {
           </RevealBox>
         </section>
 
-        {/* 03. Academic Qualifications (Animated Progress Timelineসহ) */}
         <section id="section-education" className="sec-block">
           <RevealBox>
             <div className="sec-label">03. Academic Qualifications</div>
@@ -2404,7 +3161,6 @@ function App() {
           </div>
         </section>
 
-        {/* 04. Skills & Languages (Micro-interaction Icon Glow + Level Badge) */}
         <section id="section-skills" className="sec-block">
           <RevealBox>
             <div className="sec-label">04. Skills & Languages</div>
@@ -2434,7 +3190,6 @@ function App() {
           </div>
         </section>
 
-        {/* 05. Projects & Practical Work */}
         <section id="section-projects" className="sec-block">
           <RevealBox>
             <div className="proj-header">
@@ -2487,7 +3242,6 @@ function App() {
           </div>
         </section>
 
-        {/* 06. Contact & Connect */}
         <section id="section-contact" className="sec-block">
           <RevealBox>
             <div className="sec-label">06. Contact & Connect</div>
@@ -2568,6 +3322,16 @@ function App() {
         </section>
       </main>
 
+      {termOpen && (
+        <InteractiveTerminalModal
+          onClose={() => setTermOpen(false)}
+          onDownloadResume={handleDownloadResume}
+          onToggleTheme={toggleTheme}
+          isLight={isLight}
+          projects={projects}
+        />
+      )}
+
       {cmdOpen && (
         <div className="modal-backdrop" onClick={() => setCmdOpen(false)}>
           <div className="cmd-box" onClick={(e) => e.stopPropagation()}>
@@ -2579,7 +3343,7 @@ function App() {
                 placeholder="Type section name or action..."
                 value={cmdQuery}
                 onChange={(e) => setCmdQuery(e.target.value)}
-                style={{ flex: 1, background: 'transparent', border: 'none', color: 'var(--text-main)', fontSize: '13px', outline: 'none' }}
+                style={{ flex: 1, background: 'transparent', border: 'none', color: 'var(--text-main)', fontSize: '16px', outline: 'none' }}
               />
             </div>
             <div style={{ padding: '8px', maxHeight: '240px', overflowY: 'auto' }}>
@@ -2612,7 +3376,6 @@ function App() {
         </div>
       )}
 
-      {/* স্মুথ Back to Top বাটন (স্ক্রল প্রোগ্রেস রিংসহ) */}
       {showBackToTop && (
         <button
           className="back-top-wrap"
@@ -2620,7 +3383,7 @@ function App() {
           title="Back to Top"
           aria-label="Back to Top"
         >
-          <svg width="46" height="46" viewBox="0 0 46 46" style={{ position: 'absolute', inset: 0, transform: 'rotate(-90deg)' }}>
+          <svg width="100%" height="100%" viewBox="0 0 46 46" style={{ position: 'absolute', inset: 0, transform: 'rotate(-90deg)' }}>
             <circle cx="23" cy="23" r="20" fill="none" stroke="rgba(148, 163, 184, 0.25)" strokeWidth="2.5" />
             <circle
               cx="23"
