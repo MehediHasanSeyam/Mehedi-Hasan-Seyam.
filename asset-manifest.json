@@ -1,10 +1,10 @@
 {
   "files": {
-    "main.js": "/Mehedi-Hasan-Seyam./static/js/main.2730bcc1.js",
+    "main.js": "/Mehedi-Hasan-Seyam./static/js/main.fdc80fcc.js",
     "index.html": "/Mehedi-Hasan-Seyam./index.html",
-    "main.2730bcc1.js.map": "/Mehedi-Hasan-Seyam./static/js/main.2730bcc1.js.map"
+    "main.fdc80fcc.js.map": "/Mehedi-Hasan-Seyam./static/js/main.fdc80fcc.js.map"
   },
   "entrypoints": [
-    "static/js/main.2730bcc1.js"
+    "static/js/main.fdc80fcc.js"
   ]
 }
