@@ -941,8 +941,13 @@ function App() {
   const [cmdQuery, setCmdQuery] = useState('');
   const [termOpen, setTermOpen] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
+
+  // কন্টাক্ট ফর্ম (Direct Email + WhatsApp) স্টেট
   const [senderName, setSenderName] = useState('');
+  const [senderEmail, setSenderEmail] = useState('');
   const [senderMsg, setSenderMsg] = useState('');
+  const [emailStatus, setEmailStatus] = useState('idle'); // idle | sending | success | error
+
   const [timelineProgress, setTimelineProgress] = useState(0);
   const [showCvPrompt, setShowCvPrompt] = useState(false);
   const timelineRef = useRef(null);
@@ -1662,8 +1667,43 @@ function App() {
     setTimeout(() => setCopiedEmail(false), 2000);
   };
 
-  const handleQuickWhatsApp = (e) => {
+  // সরাসরি Web3Forms দিয়ে ইমেইল পাঠানোর ফাংশন
+  const handleDirectEmail = async (e) => {
     e.preventDefault();
+    if (!senderMsg.trim()) return;
+    setEmailStatus('sending');
+
+    try {
+      const response = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          access_key: 'YOUR_WEB3FORMS_ACCESS_KEY', // এখানে আপনার Web3Forms Access Key বসান
+          subject: `New Portfolio Message from ${senderName || 'Visitor'}`,
+          from_name: senderName || 'Portfolio Visitor',
+          email: senderEmail || 'no-reply@portfolio.com',
+          message: senderMsg,
+        }),
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        setEmailStatus('success');
+        setSenderName('');
+        setSenderEmail('');
+        setSenderMsg('');
+        setTimeout(() => setEmailStatus('idle'), 5000);
+      } else {
+        setEmailStatus('error');
+        setTimeout(() => setEmailStatus('idle'), 5000);
+      }
+    } catch {
+      setEmailStatus('error');
+      setTimeout(() => setEmailStatus('idle'), 5000);
+    }
+  };
+
+  const handleQuickWhatsApp = () => {
     const text = `Hello Seyam! I'm ${senderName || 'a visitor'}. ${senderMsg || 'I visited your portfolio and would like to connect.'}`;
     window.open(`https://wa.me/8801759333003?text=${encodeURIComponent(text)}`, '_blank');
   };
@@ -2646,8 +2686,44 @@ function App() {
           color: var(--text-main);
           font-size: 14px;
           outline: none;
+          font-family: inherit;
         }
         .input-box:focus { border-color: #9333ea; }
+        .textarea-box {
+          width: 100%;
+          min-height: 92px;
+          resize: vertical;
+          margin-bottom: 12px;
+        }
+        .form-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+          align-items: center;
+        }
+        .btn-email-submit {
+          padding: 11px 20px;
+          border-radius: 10px;
+          border: none;
+          background: linear-gradient(135deg, #9333ea, #0891b2);
+          color: #fff;
+          font-size: 13px;
+          font-weight: 600;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
+        }
+        .btn-email-submit:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 8px 20px rgba(147, 51, 234, 0.35);
+        }
+        .btn-email-submit:disabled {
+          opacity: 0.65;
+          cursor: not-allowed;
+        }
         .btn-wa {
           padding: 11px 18px;
           border-radius: 10px;
@@ -2664,6 +2740,23 @@ function App() {
           transition: transform 0.2s, box-shadow 0.2s;
         }
         .btn-wa:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(5, 150, 105, 0.35); }
+        .form-status-msg {
+          margin-top: 10px;
+          padding: 9px 12px;
+          border-radius: 8px;
+          font-size: 12.5px;
+          font-weight: 600;
+        }
+        .status-success {
+          background: rgba(16, 185, 129, 0.14);
+          border: 1px solid rgba(16, 185, 129, 0.4);
+          color: #10b981;
+        }
+        .status-error {
+          background: rgba(239, 68, 68, 0.14);
+          border: 1px solid rgba(239, 68, 68, 0.4);
+          color: #f87171;
+        }
         .social-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--card-border); }
         .social-btn {
           text-decoration: none;
@@ -2869,7 +2962,8 @@ function App() {
           .contact-top .btn-jump { display: flex; width: 100%; justify-content: center; }
           .form-grid { grid-template-columns: 1fr; }
           .input-box { font-size: 16px; }
-          .btn-wa { width: 100%; padding: 12px; }
+          .form-actions { flex-direction: column; }
+          .btn-email-submit, .btn-wa { width: 100%; padding: 12px; }
 
           .social-row {
             display: grid;
@@ -3256,28 +3350,61 @@ function App() {
                 </button>
               </div>
 
-              <form onSubmit={handleQuickWhatsApp}>
-                <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>Send a Quick Direct Message:</p>
+              <form onSubmit={handleDirectEmail}>
+                <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>
+                  Send a Direct Message (Email or WhatsApp):
+                </p>
                 <div className="form-grid">
                   <input
                     className="input-box"
                     type="text"
                     placeholder="Your Name"
+                    required
                     value={senderName}
                     onChange={(e) => setSenderName(e.target.value)}
                   />
                   <input
                     className="input-box"
-                    type="text"
-                    placeholder="Write a short message..."
-                    value={senderMsg}
-                    onChange={(e) => setSenderMsg(e.target.value)}
+                    type="email"
+                    placeholder="Your Email (for reply)"
+                    required
+                    value={senderEmail}
+                    onChange={(e) => setSenderEmail(e.target.value)}
                   />
                 </div>
-                <button type="submit" className="btn-wa">
-                  <WhatsAppIcon color="#ffffff" size={16} />
-                  <span>Send Instant Message on WhatsApp</span>
-                </button>
+                <textarea
+                  className="input-box textarea-box"
+                  placeholder="Write your message here..."
+                  required
+                  value={senderMsg}
+                  onChange={(e) => setSenderMsg(e.target.value)}
+                />
+
+                <div className="form-actions">
+                  <button type="submit" className="btn-email-submit" disabled={emailStatus === 'sending'}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="22" y1="2" x2="11" y2="13" />
+                      <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                    </svg>
+                    <span>{emailStatus === 'sending' ? 'Sending...' : 'Send Direct Email'}</span>
+                  </button>
+
+                  <button type="button" className="btn-wa" onClick={handleQuickWhatsApp}>
+                    <WhatsAppIcon color="#ffffff" size={16} />
+                    <span>Send via WhatsApp</span>
+                  </button>
+                </div>
+
+                {emailStatus === 'success' && (
+                  <div className="form-status-msg status-success">
+                    ✔ Message sent successfully! I will reply to your email soon.
+                  </div>
+                )}
+                {emailStatus === 'error' && (
+                  <div className="form-status-msg status-error">
+                    ✕ Could not send email right now. Please check your Web3Forms Access Key or use WhatsApp.
+                  </div>
+                )}
               </form>
 
               <div className="social-row">
