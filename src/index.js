@@ -1069,6 +1069,19 @@ function App() {
     }
   }, []);
 
+  // নতুন: স্ক্রলিং টেক স্ট্যাক মার্কির আইটেমসমূহ
+  const marqueeItems = [
+    { name: 'HTML5', color: '#E34F26' },
+    { name: 'CSS3', color: '#1572B6' },
+    { name: 'Tailwind CSS', color: '#06B6D4' },
+    { name: 'JavaScript', color: '#eab308' },
+    { name: 'React.js', color: '#61DAFB' },
+    { name: 'Python', color: '#38bdf8' },
+    { name: 'Git & GitHub', color: '#a855f7' },
+    { name: 'Responsive Design', color: '#10b981' },
+    { name: 'VS Code', color: '#3b82f6' },
+  ];
+
   const projects = [
     {
       num: '01',
@@ -1891,6 +1904,10 @@ function App() {
           70% { box-shadow: 0 0 0 8px rgba(147, 51, 234, 0); }
           100% { box-shadow: 0 0 0 0 rgba(147, 51, 234, 0); }
         }
+        @keyframes marqueeScroll {
+          0% { transform: translateX(0); }
+          100% { transform: translateX(-50%); }
+        }
 
         .hero-stagger-1 { animation: heroStagger 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both; }
         .hero-stagger-2 { animation: heroStagger 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both; }
@@ -2241,13 +2258,37 @@ function App() {
           font-size: clamp(28px, 5vw, 46px);
           font-weight: 800;
           line-height: 1.15;
-          margin-bottom: 14px;
+          margin-bottom: 10px;
           background: var(--hero-grad);
           background-size: 200% auto;
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
           animation: gradientText 5s linear infinite;
         }
+
+        /* নতুন: লোকেশন ও অ্যাভেইলেবিলিটি ব্যাজ */
+        .location-badge {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          padding: 5px 12px;
+          border-radius: 8px;
+          background: var(--card-bg);
+          border: 1px solid var(--card-border);
+          font-size: 12px;
+          font-weight: 600;
+          color: var(--text-body);
+          margin-bottom: 14px;
+        }
+        .loc-dot {
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background: #10b981;
+          box-shadow: 0 0 8px #10b981;
+          flex-shrink: 0;
+        }
+
         .hero-desc {
           font-size: 14px;
           line-height: 1.75;
@@ -2313,6 +2354,38 @@ function App() {
           border-color: #0891b2;
         }
 
+        /* নতুন: হিরো কুইক সোশ্যাল আইকন রো */
+        .hero-social-strip {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          margin-top: 16px;
+          flex-wrap: wrap;
+        }
+        .hero-social-label {
+          font-size: 11.5px;
+          font-weight: 600;
+          color: var(--text-muted);
+          margin-right: 2px;
+        }
+        .hero-icon-link {
+          width: 36px;
+          height: 36px;
+          border-radius: 10px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          background: var(--card-bg);
+          border: 1px solid var(--card-border);
+          transition: all 0.25s ease;
+          text-decoration: none;
+        }
+        .hero-icon-link:hover {
+          transform: translateY(-3px) scale(1.06);
+          border-color: #9333ea;
+          box-shadow: 0 6px 16px rgba(147, 51, 234, 0.25);
+        }
+
         .avatar-wrapper {
           position: relative;
           animation: floatAvatar 4.5s ease-in-out infinite;
@@ -2366,7 +2439,7 @@ function App() {
           display: grid;
           grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
           gap: 16px;
-          margin-bottom: 42px;
+          margin-bottom: 24px;
         }
         .code-window {
           background: var(--code-bg);
@@ -2465,6 +2538,43 @@ function App() {
           -webkit-text-fill-color: transparent;
         }
         .stat-lbl { font-size: 11.5px; color: var(--text-muted); font-weight: 600; margin-top: 2px; }
+
+        /* নতুন: অ্যানিমেটেড স্ক্রলিং টেক স্ট্যাক মার্কি */
+        .marquee-wrapper {
+          overflow: hidden;
+          position: relative;
+          margin-bottom: 36px;
+          padding: 12px 0;
+          border-top: 1px solid var(--card-border);
+          border-bottom: 1px solid var(--card-border);
+          background: var(--card-bg);
+          backdrop-filter: blur(10px);
+          border-radius: 12px;
+        }
+        .marquee-track {
+          display: flex;
+          width: max-content;
+          animation: marqueeScroll 24s linear infinite;
+        }
+        .marquee-wrapper:hover .marquee-track {
+          animation-play-state: paused;
+        }
+        .marquee-item {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          padding: 0 22px;
+          font-size: 12.5px;
+          font-weight: 700;
+          color: var(--text-body);
+          white-space: nowrap;
+        }
+        .marquee-dot {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          flex-shrink: 0;
+        }
 
         .sec-block {
           border-top: 1px solid var(--card-border);
@@ -2878,6 +2988,10 @@ function App() {
             font-size: 26px;
             margin-bottom: 10px;
           }
+          .location-badge {
+            margin: 0 auto 12px;
+            font-size: 11px;
+          }
           .hero-desc {
             font-size: 13.5px;
             line-height: 1.68;
@@ -2892,6 +3006,10 @@ function App() {
             width: 100%;
             padding: 12px 16px;
             font-size: 13.5px;
+          }
+          .hero-social-strip {
+            justify-content: center;
+            margin-top: 14px;
           }
 
           .avatar-box {
@@ -2908,7 +3026,7 @@ function App() {
           .dev-showcase {
             grid-template-columns: 1fr;
             gap: 12px;
-            margin-bottom: 30px;
+            margin-bottom: 18px;
           }
           .code-window { font-size: 11px; min-height: auto; }
           .code-filename { display: none; }
@@ -2917,6 +3035,7 @@ function App() {
           .stat-box { padding: 13px 12px; }
           .stat-num { font-size: 19px; }
           .stat-lbl { font-size: 11px; }
+          .marquee-wrapper { margin-bottom: 26px; }
 
           .sec-block {
             padding-top: 26px;
@@ -3113,6 +3232,13 @@ function App() {
             </div>
 
             <h1 className="hero-title hero-stagger-2">MEHEDI HASAN SEYAM</h1>
+
+            {/* ২. লোকেশন ও অ্যাভেইলেবিলিটি ব্যাজ */}
+            <div className="location-badge hero-stagger-2">
+              <span className="loc-dot" />
+              <span>📍 Bangladesh • Open to Internships &amp; Projects</span>
+            </div>
+
             <p className="hero-desc hero-stagger-3">
               I am Mehedi Hasan Seyam — a Computer Science and Engineering student passionate about programming, web development, and building practical projects. I am an aspiring Software Engineer, continuously learning and developing my technical skills.
             </p>
@@ -3142,6 +3268,75 @@ function App() {
               >
                 <span>Send Message</span>
               </MagneticLink>
+            </div>
+
+            {/* ৩. হিরো কুইক সোশ্যাল আইকন রো */}
+            <div className="hero-social-strip hero-stagger-4">
+              <span className="hero-social-label">Connect:</span>
+
+              <a
+                href="https://www.linkedin.com/in/mehedi-hasan-seyam-b8017a40a"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hero-icon-link"
+                title="LinkedIn"
+                aria-label="LinkedIn"
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="#0a66c2">
+                  <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
+                </svg>
+              </a>
+
+              <a
+                href="mailto:mhs2700823@gmail.com"
+                className="hero-icon-link"
+                title="Email"
+                aria-label="Email"
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#ea4335" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2" y="4" width="20" height="16" rx="2" />
+                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                </svg>
+              </a>
+
+              <a
+                href="https://wa.me/8801759333003"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hero-icon-link"
+                title="WhatsApp"
+                aria-label="WhatsApp"
+              >
+                <WhatsAppIcon color="#25d366" size={17} />
+              </a>
+
+              <a
+                href="https://www.facebook.com/share/1C8ETBtcdm/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hero-icon-link"
+                title="Facebook"
+                aria-label="Facebook"
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="#1877f2">
+                  <path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.84 3.44 8.87 8 9.8V15H8v-3h2V9.5C10 7.57 11.57 6 13.5 6H16v3h-2c-.55 0-1 .45-1 1v2h3v3h-3v6.95c5.05-.5 9-4.76 9-9.95z" />
+                </svg>
+              </a>
+
+              <a
+                href="https://www.instagram.com/seyam0010"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hero-icon-link"
+                title="Instagram"
+                aria-label="Instagram"
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#e4405f" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                  <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                </svg>
+              </a>
             </div>
           </div>
 
@@ -3176,6 +3371,18 @@ function App() {
             </div>
           </div>
         </RevealBox>
+
+        {/* ১. অ্যানিমেটেড স্ক্রলিং টেক স্ট্যাক মার্কি (section-objective এর আগে) */}
+        <div className="marquee-wrapper" aria-label="Tech Stack Ticker">
+          <div className="marquee-track">
+            {[...marqueeItems, ...marqueeItems].map((item, idx) => (
+              <span key={idx} className="marquee-item">
+                <span className="marquee-dot" style={{ background: item.color }} />
+                {item.name}
+              </span>
+            ))}
+          </div>
+        </div>
 
         <section id="section-objective" className="sec-block">
           <RevealBox>
